@@ -25,6 +25,8 @@ npm run dev
 1. Vercel에서 이 GitHub 저장소를 Import합니다.
 2. Environment Variables에 `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`를 넣고 배포합니다.
 3. 이후 `main`에 푸시할 때마다 자동으로 배포됩니다.
+4. 저장소를 연결한 직후 배포 목록이 비어 있으면 `main`에 새 커밋을 푸시해야 첫 배포가 시작됩니다.
+5. 환경 변수를 바꾼 뒤에는 Redeploy를 해야 반영됩니다.
 
 ## 폰에 설치
 
