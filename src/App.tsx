@@ -10,6 +10,7 @@ import { Splash } from './splash'
 import { ViewSheet } from './features/view'
 import { Album, Anniv, Bucket, Culture, Diary, Food, Habit, Money, Note, Recap } from './features/lists'
 import { Course } from './features/course'
+import { WeatherPage } from './features/weather'
 import { SettingsPush } from './features/push'
 import { pushOff } from './push'
 const Maps = lazy(() => import('./features/maps'))
@@ -93,6 +94,7 @@ function Shell() {
     switch (path) {
       case '/': return <Home {...p} />
       case '/calendar': return <Calendar {...p} />
+      case '/weather': return <WeatherPage />
       case '/more': return <More />
       case '/news': return <News />
       case '/settings': return <Settings />

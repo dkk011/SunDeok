@@ -1,9 +1,13 @@
 export type Slot = 'a' | 'b'
 export type Who = Slot | 'both'
 
+/** 날씨를 볼 동네. 좌표는 약 1km 단위로 뭉뚱그린 값이다 */
+export interface Home { name: string; lat: number; lon: number }
+
 export interface DataMap {
   settings: { nameA: string; nameB: string; start: string; theme: string; tiles: string[]; hidden: string[]
     /** 습관을 늘어놓는 순서. 여기 없는 습관은 만든 순서로 뒤에 붙는다. */ habits?: string[]
+    /** 두 사람이 사는 동네 */ homes?: Partial<Record<Slot, Home>>
     /** 표지 사진 */ photo?: string
     /** 첫 화면 조각의 이름, 크기, 색. 비어 있으면 기본값을 쓴다. */
     looks?: Record<string, { name?: string; wide?: boolean; tint?: string }> }

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
-import { ArrowDown, ArrowUp, Bell, BookOpen, CalendarDays, Camera, Check, CheckCheck, Clapperboard, Globe, Images, ListChecks, Map as MapIcon, ChevronRight, LayoutGrid, LogOut, Milestone, NotebookPen, Paintbrush, Palette, Plus, Route, Settings2, Sparkles, UsersRound, Utensils, Wallet, type LucideIcon } from 'lucide-react'
+import { ArrowDown, ArrowUp, Bell, BookOpen, CalendarDays, Camera, Check, CheckCheck, Clapperboard, CloudSun, Globe, Images, ListChecks, Map as MapIcon, ChevronRight, LayoutGrid, LogOut, Milestone, NotebookPen, Paintbrush, Palette, Plus, Route, Settings2, Sparkles, UsersRound, Utensils, Wallet, type LucideIcon } from 'lucide-react'
 import { useStore } from '../store'
 import { Dot, Empty, HabitCheck, Page, Sheet, Stars, useHabits, useName, usePlaces, type Editing } from '../ui'
 import { Photo, shrink } from '../photos'
@@ -8,6 +8,7 @@ import { FORMS, type FormKind } from '../schema'
 import { regionName } from '../regions'
 import { holidays } from '../holidays'
 import { StopCheck, useCourse } from './course'
+import { WeatherTile } from './weather'
 import type { Item } from '../types'
 
 const KoreaShapes = lazy(() => import('./korea'))
@@ -17,8 +18,9 @@ const Dolls = lazy(() => import('./collage'))
 const Kraft = lazy(() => import('./collage').then(m => ({ default: m.Kraft })))
 const WorldShapes = lazy(() => import('./maps').then(m => ({ default: m.WorldShapes })))
 
-export const FEATURES: { id: string; path: string; name: string; icon: LucideIcon; form: FormKind }[] = [
+export const FEATURES: { id: string; path: string; name: string; icon: LucideIcon; /** 여기서 남기는 기록. 날씨처럼 보기만 하는 화면에는 없다 */ form?: FormKind }[] = [
   { id: 'calendar', path: '/calendar', name: '달력', icon: CalendarDays, form: 'event' },
+  { id: 'weather', path: '/weather', name: '날씨', icon: CloudSun },
   { id: 'course', path: '/course', name: '데이트 경로', icon: Route, form: 'stop' },
   { id: 'diary', path: '/diary', name: '일기', icon: BookOpen, form: 'diary' },
   { id: 'bucket', path: '/bucket', name: '버킷리스트', icon: ListChecks, form: 'bucket' },
@@ -93,6 +95,7 @@ function Tile({ id, wide }: { id: string; wide: boolean }) {
       return <div className="calmini"><div className="mini" aria-hidden="true">{WEEK.map(w => <small key={w}>{w}</small>)}{monthGrid(month).map(d => { const e = has(d); return <span key={d} data-out={!d.startsWith(month) || undefined} data-today={d === t || undefined} data-date={e.some(x => x.data.isDate) || undefined} data-red={holidays(d).length > 0 || undefined}>{Number(d.slice(8))}{e[0] ? <Dot who={e[0].data.who} /> : annivOn(d).length > 0 && <em />}</span> })}</div>
         <div className="now" data-pic={!!pic || undefined}>{pic && <Photo path={pic} />}<small>{Number(t.slice(5, 7))}월 {WEEK[weekday(t)]}요일</small><strong>{Number(t.slice(8))}</strong><p>{holidays(t).map(h => <span key={h}>{h}<br /></span>)}{soon[0] ? `${when(soon[0].date)} ${soon[0].title}` : '다가오는 일정이 없어요'}</p></div></div>
     }
+    case 'weather': return <WeatherTile wide={wide} />
     case 'course': {
       const n = course.filter(s => s.data.done).length
       if (!course.length) return <p>오늘 갈 곳을 순서대로 적어봐요</p>
@@ -147,11 +150,11 @@ const SEEN = 'sundeok-seen'
 /** 상대방이 남긴 기록. 습관 체크와 설정 변경은 너무 잦아서 뺀다. */
 function useNews() {
   const { list, me } = useStore()
-  return FEATURES.filter(f => f.id !== 'world').flatMap(f => list(f.form).map(i => ({
-    id: i.id, at: i.createdAt, author: i.author, icon: f.icon, kind: i.kind === 'place' && i.data.wish ? '가보고 싶은 곳' : FORMS[f.form].name,
+  return FEATURES.flatMap(({ form, ...f }) => !form || f.id === 'world' ? [] : list(form).map(i => ({
+    id: i.id, cat: i.kind === 'place' && i.data.region.startsWith('world:') ? 'world' : f.id, at: i.createdAt, author: i.author, icon: f.icon, kind: i.kind === 'place' && i.data.wish ? '가보고 싶은 곳' : FORMS[form].name,
     path: i.kind === 'stop' ? `/course/${i.data.date}` : i.kind === 'place' ? `${i.data.region.startsWith('world:') ? '/world' : '/map'}${i.data.wish ? '/wish' : ''}` : f.path,
     title: i.kind === 'photo' ? i.data.caption || '새 사진' : i.data.title,
-  }))).filter(i => i.author !== me).sort((x, y) => y.at.localeCompare(x.at)).slice(0, 50)
+  }))).filter(i => i.author !== me).sort((x, y) => y.at.localeCompare(x.at))
 }
 function ago(iso: string) {
   const m = Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 60000))
@@ -173,7 +176,7 @@ export function Home({ open }: { open: (e: Editing) => void }) {
       <a className="icon" href="#/settings" aria-label="설정"><Settings2 /></a></header>
     <Together onDecorate={() => setSheet('deco')} />
     {local && <a className="notice" href="#/settings/us">체험 모드예요. 기록이 이 기기에만 저장돼요.</a>}
-    <div className="mosaic">{shown.map(id => { const f = FEATURES.find(x => x.id === id)!, l = look(id); return <section key={id} className={`tile c-${l.tint}`} data-wide={l.wide || undefined}><h2><a href={`#${f.path}`}><f.icon />{l.name}</a>{!(l.wide && ACTION[id]) && <button className="quickadd" aria-label={`${FORMS[f.form].name} 바로 남기기 (${l.name})`} onClick={() => open({ kind: f.form })}><Plus /></button>}</h2><Tile id={id} wide={l.wide} />{l.wide && ACTION[id] && <button className="act" onClick={() => open({ kind: f.form })}>{ACTION[id]}</button>}</section> })}</div>
+    <div className="mosaic">{shown.map(id => { const f = FEATURES.find(x => x.id === id)!, l = look(id); return <section key={id} className={`tile c-${l.tint}`} data-wide={l.wide || undefined}><h2><a href={`#${f.path}`}><f.icon />{l.name}</a>{f.form && !(l.wide && ACTION[id]) && <button className="quickadd" aria-label={`${FORMS[f.form].name} 바로 남기기 (${l.name})`} onClick={() => open({ kind: f.form! })}><Plus /></button>}</h2><Tile id={id} wide={l.wide} />{l.wide && f.form && ACTION[id] && <button className="act" onClick={() => open({ kind: f.form! })}>{ACTION[id]}</button>}</section> })}</div>
     {!shown.length && <Empty onAdd={() => setSheet('blocks')} label="블록 고르기">첫 화면이 비어 있어요. 자주 보는 것부터 놓아보세요.</Empty>}
     {settings.theme === 'retro' && <Suspense fallback={<div className="sunset" />}><Sunset /></Suspense>}
     {settings.theme === 'collage' && <Suspense fallback={null}><Kraft /></Suspense>}
@@ -194,13 +197,21 @@ function Gallery({ onClose }: { onClose: () => void }) {
 }
 
 export function News() {
-  const news = useNews(); const nameOf = useName()
-  const soon = useUpcoming().filter(u => diffDays(today(), u.date) <= 7)
+  const all = useNews(); const nameOf = useName()
+  const soonList = useUpcoming().filter(u => diffDays(today(), u.date) <= 7)
+  const [cat, setCat] = useState(''), [more, setMore] = useState(50)
   const [seen] = useState(() => localStorage.getItem(SEEN) ?? '')
-  useEffect(() => { localStorage.setItem(SEEN, new Date().toISOString()) }, [news.length])
+  useEffect(() => { localStorage.setItem(SEEN, new Date().toISOString()) }, [all.length])
+  // 기록이 있는 종류만, 홈에 놓은 순서와 상관없이 늘 같은 순서로 보여 준다.
+  const cats = FEATURES.filter(f => all.some(n => n.cat === f.id)), cur = cats.some(f => f.id === cat) ? cat : ''
+  const look = useLook(), news = cur ? all.filter(n => n.cat === cur) : all
+  const soon = !cur || cur === 'anniv' ? soonList : []
+  const chip = (id: string, name: string, l: typeof all) => { const fresh = l.filter(n => n.at > seen).length; return <button key={id} aria-pressed={cur === id} onClick={() => { setCat(id); setMore(50) }} aria-label={`${name} ${l.length}개${fresh ? `, 새 소식 ${fresh}개` : ''}`}>{name}<small>{l.length}</small>{fresh > 0 && <i className="new" />}</button> }
   return <Page title="소식">
+    {cats.length > 1 && <div className="chips cats-row" role="group" aria-label="종류">{chip('', '전체', all)}{cats.map(f => chip(f.id, look(f.id).name, all.filter(n => n.cat === f.id)))}</div>}
     {soon.length > 0 && <section className="soon"><h2>곧 다가와요</h2>{soon.map(u => <a key={u.key} href="#/anniv"><span>{u.title}</span><b>{dLabel(u.date)}</b></a>)}</section>}
-    {news.map(n => <a className="row" key={n.id} href={`#${n.path}`}><span className="badge"><n.icon /></span><span className="grow"><b>{n.title}</b><small>{nameOf(n.author)}, {n.kind}, {ago(n.at)}</small></span>{n.at > seen && <i className="new" role="img" aria-label="새 소식" />}</a>)}
+    {news.slice(0, more).map(n => <a className="row" key={n.id} href={`#${n.path}`}><span className="badge"><n.icon /></span><span className="grow"><b>{n.title}</b><small>{nameOf(n.author)}, {n.kind}, {ago(n.at)}</small></span>{n.at > seen && <i className="new" role="img" aria-label="새 소식" />}</a>)}
+    {news.length > more && <button className="btn soft wide" onClick={() => setMore(more + 50)}>더 보기</button>}
     {!news.length && <Empty>상대방이 기록을 남기면 여기에 모여요.</Empty>}</Page>
 }
 

@@ -12,9 +12,17 @@ const phones = [
   ['iphone17', webkit, { viewport: { width: 402, height: 874 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }],
 ]
 for (const [name, engine, opts] of phones) {
-  const b = await engine.launch(); const ctx = await b.newContext({ ...opts, locale: 'ko-KR', timezoneId: 'Asia/Seoul' })
+  const b = await engine.launch(); const ctx = await b.newContext({ ...opts, locale: 'ko-KR', timezoneId: 'Asia/Seoul', serviceWorkers: 'block' }) // WebKit은 서비스 워커가 켜지면 가짜 날씨 응답을 건너뛴다
   const p = await ctx.newPage(); const errors = []
-  p.on('pageerror', e => errors.push(e.message)); p.on('console', m => m.type() === 'error' && errors.push(m.text()))
+  p.on('pageerror', e => errors.push(e.message)); p.on('console', m => m.type() === 'error' && !m.text().includes('Service Worker registration blocked') && errors.push(m.text()))
+  // 날씨는 정해 둔 응답으로 바꿔 결과가 늘 같게 한다. 서울은 비, 부산은 맑음.
+  const asked = []; let down = false
+  await ctx.route('https://api.open-meteo.com/**', r => {
+    const q = new URL(r.request().url()).searchParams, lat = q.get('latitude'); asked.push(`${lat},${q.get('longitude')}`)
+    if (down) return r.fulfill({ status: 503, body: '' })
+    const wet = Number(lat) > 36, time = Array.from({ length: 5 }, (_, i) => new Date(Date.now() + 9 * 3600e3 + i * 864e5).toISOString().slice(0, 10))
+    return r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { current: { temperature_2m: wet ? 3.4 : 9.1, apparent_temperature: wet ? -1 : 8, weather_code: wet ? 61 : 0, is_day: 1 }, daily: { time, weather_code: [wet ? 61 : 0, 3, 71, 2, 45], temperature_2m_max: [6, 5, 1, 4, 7], temperature_2m_min: [-1, -2, -6, -3, 0], precipitation_probability_max: [wet ? 80 : 0, 20, 70, 10, null] } } })
+  })
   const visit = async h => { await p.goto(`${base}/#${h}`); await p.waitForTimeout(250) }
   const shot = async n => {
     await p.waitForTimeout(250); await p.screenshot({ path: `tests/shots/${name}-${n}.png` })
@@ -81,7 +89,7 @@ for (const [name, engine, opts] of phones) {
   await p.setInputFiles('.photos input', [await color('r.png', '#d04040'), await color('g.png', '#40a060'), await color('b.png', '#4060d0')]); assert.equal(await p.locator('.photos li:not(.more)').count(), 3)
   await p.getByRole('button', { name: '2번째 사진 앞으로' }).click(); await shot('photos-form'); await done()
   const many = p.locator('.entry', { hasText: '사진 많은 날' }); await many.getByText('사진 3장').waitFor()
-  const tone = loc => loc.evaluate(async i => { await i.decode(); const c = document.createElement('canvas').getContext('2d'); c.drawImage(i, 0, 0, 1, 1); const [r, g, b] = c.getImageData(0, 0, 1, 1).data; return r > g && r > b ? 'red' : g > b ? 'green' : 'blue' })
+  const tone = loc => loc.evaluate(async i => { for (let n = 0; n < 100 && !(i.complete && i.naturalWidth); n++) await new Promise(ok => setTimeout(ok, 50)); const c = document.createElement('canvas').getContext('2d'); c.drawImage(i, 0, 0, 1, 1); const [r, g, b] = c.getImageData(0, 0, 1, 1).data; return r > g && r > b ? 'red' : g > b ? 'green' : 'blue' })
   assert.equal(await tone(many.locator('img')), 'green', '대표 사진이 첫 장이 아님')
   await many.click(); const nth = p.locator('.slides > .nth'); await p.locator('.slides img').first().waitFor(); assert.equal(await nth.innerText(), '1 / 3'); await shot('slides')
   await p.locator('.slide-row').evaluate(r => r.scrollTo({ left: r.clientWidth, behavior: 'instant' })); await p.locator('.slides > .nth', { hasText: '2 / 3' }).waitFor()
@@ -106,15 +114,27 @@ for (const [name, engine, opts] of phones) {
   await p.getByRole('button', { name: '다음 날' }).click(); await p.getByText('갈 곳을 순서대로 적고').waitFor()
   await visit('/calendar'); await p.locator('a.row', { hasText: '데이트 경로' }).getByText('1 / 4').waitFor()
   // 홈 카드의 한가운데를 눌러도 그 화면으로 간다. 안쪽 체크 버튼은 그대로 동작한다.
-  await visit('/'); await p.locator('.tile .korea path').first().waitFor(); const cards = await p.locator('.tile h2 a').evaluateAll(l => l.map(a => a.getAttribute('href'))); assert.equal(cards.length, 13)
+  await visit('/'); await p.locator('.tile .korea path').first().waitFor(); const cards = await p.locator('.tile h2 a').evaluateAll(l => l.map(a => a.getAttribute('href'))); assert.equal(cards.length, 14)
   for (const href of cards) {
     await visit('/'); const card = p.locator('.tile', { has: p.locator(`h2 a[href="${href}"]`) }); await card.scrollIntoViewIfNeeded(); await p.waitForTimeout(120)
     // 카드 안에서 버튼이 아닌 자리를 고르게 눌러 본다.
-    const miss = await card.evaluate((c, href) => { const r = c.getBoundingClientRect(), bad = []; for (const fx of [.12, .3, .5, .7, .88]) for (const fy of [.1, .3, .5, .7, .92]) { const x = r.left + r.width * fx, y = r.top + r.height * fy; if (y < 0 || y > innerHeight) continue; const e = document.elementFromPoint(x, y); if (e && c.contains(e) && !e.closest('button') && e.closest('a')?.getAttribute('href') !== href) bad.push(e.className || e.tagName) } return bad }, href)
+    const miss = await card.evaluate((c, href) => { const r = c.getBoundingClientRect(), bad = []; for (const fx of [.12, .3, .5, .7, .88]) for (const fy of [.1, .3, .5, .7, .92]) { const x = r.left + r.width * fx, y = r.top + r.height * fy; if (y < 0 || y > innerHeight) continue; const e = document.elementFromPoint(x, y); if (e && c.contains(e) && !e.closest('button, .src') && e.closest('a')?.getAttribute('href') !== href) bad.push(e.className || e.tagName) } return bad }, href)
     assert.deepEqual(miss, [], `${href} 카드에 눌리지 않는 자리가 있음`)
   }
   for (const [sel, to] of [['.now', '#/calendar'], ['.pair figure', '#/album'], ['.peek', '#/diary']]) { await visit('/'); const b = await p.locator(`.tile ${sel}`).first().boundingBox(); await p.locator(`.tile ${sel}`).first().scrollIntoViewIfNeeded(); const at = await p.locator(`.tile ${sel}`).first().boundingBox(); assert.ok(b); await p.mouse.click(at.x + at.width / 2, at.y + at.height / 2); await p.waitForTimeout(200); assert.equal(await p.evaluate(() => location.hash), to) }
   await visit('/'); await p.locator('.tile').getByRole('button', { name: '저녁 다녀왔어요' }).click(); await p.getByText('4곳 중 2곳 다녀왔어요').waitFor(); assert.equal(await p.evaluate(() => location.hash), '#/'); await shot('home-course')
+  // 날씨: 각자 자기 동네만 정하고, 두 사람 날씨가 함께 보인다.
+  await visit('/weather'); assert.equal(await p.getByRole('button', { name: '내 동네 정하기' }).count(), 1); await p.getByRole('button', { name: '내 동네 정하기' }).click()
+  await p.getByRole('button', { name: '저장', exact: true }).click(); await p.getByRole('alert').waitFor()
+  await ctx.grantPermissions(['geolocation']); await ctx.setGeolocation({ latitude: 37.5665351, longitude: 126.9779692 }); await p.getByRole('button', { name: '지금 위치로 잡기' }).click(); await p.getByText('위치를 정했어요').waitFor()
+  await p.fill('#hname', '하루네'); await shot('town'); await p.getByRole('button', { name: '저장', exact: true }).click(); await p.locator('.sheet').waitFor({ state: 'detached' })
+  const rainy = p.getByRole('region', { name: '하루의 동네' }); await rainy.getByText('체감 -1°').waitFor(); await rainy.getByText('우산을 챙기면 좋아요').waitFor(); assert.deepEqual([...new Set(asked)], ['37.57,126.98'], '좌표가 뭉뚱그려지지 않음')
+  const asB = async who => { await visit('/settings/us'); await p.getByRole('button', { name: who, exact: true }).click() }
+  await asB('이든'); await visit('/weather'); await p.getByRole('button', { name: '내 동네 정하기' }).click(); await p.locator('#town').selectOption('부산'); assert.equal(await p.inputValue('#hname'), '부산'); await p.getByRole('button', { name: '저장', exact: true }).click(); await p.locator('.sheet').waitFor({ state: 'detached' })
+  await p.getByText('이든님 동네가 6° 더 높아요').waitFor(); assert.equal(await p.getByRole('button', { name: '내 동네 바꾸기' }).count(), 1); await shot('weather')
+  await asB('하루'); await visit('/'); const wx = p.locator('.tile', { has: p.locator('h2 a[href="#/weather"]') }); await wx.getByText('하루네').waitFor(); await wx.getByText('부산').waitFor(); await wx.getByText('비, -1° / 6°').waitFor(); assert.equal(await wx.locator('.src').getAttribute('href'), 'https://open-meteo.com/'); await shot('home-weather')
+  // 날씨 서버가 멈춰도 나머지 화면은 그대로고, 다시 불러올 수 있다.
+  const calm = [...errors]; down = true; await p.waitForTimeout(300); await p.reload(); await wx.getByText('날씨를 불러오지 못했어요').first().waitFor(); assert.ok(await p.locator('.tile').count() > 10); await visit('/weather'); const again = rainy.getByRole('button', { name: '다시 불러오기' }); await again.waitFor(); down = false; await again.click(); await rainy.getByText('체감 -1°').waitFor(); errors.splice(0, errors.length, ...calm)
   await visit('/settings/push'); await p.getByText('체험 모드에서는 알림을 쓸 수 없어요').waitFor(); assert.ok(await p.getByRole('switch').isDisabled()); await shot('push')
   await visit('/calendar'); await p.getByRole('button', { name: '이 날 일정 추가' }).click(); await p.fill('#f-title', '저녁 약속'); await p.getByRole('switch', { name: '데이트하는 날' }).check(); await shot('form'); await p.getByRole('button', { name: '저장', exact: true }).click(); await p.locator('.sheet').waitFor({ state: 'detached' }); await shot('calendar')
   // 공휴일과 우리 기념일은 따로 적지 않아도 달력에 뜬다.
@@ -144,6 +164,10 @@ for (const [name, engine, opts] of phones) {
   // 상대방으로 바꾸면 내가 남긴 기록이 소식에 보이고, 읽으면 표시가 사라진다.
   await p.getByRole('button', { name: '첫 화면 꾸미기' }).click(); await p.getByRole('button', { name: '사진 빼기' }).click(); await p.getByRole('button', { name: '닫기' }).click()
   await visit('/settings/us'); await p.getByRole('button', { name: '이든', exact: true }).click(); await visit('/'); assert.deepEqual(await p.locator('.top h1 span').allInnerTexts(), ['이든', '하루']); await p.getByRole('link', { name: '소식, 새 소식 있음' }).click(); await p.getByText('광안리').waitFor(); await shot('news')
+  // 종류를 고르면 그 기록만 남고, 개수가 맞는다.
+  const kinds = p.getByRole('group', { name: '종류' }), total = Number(await kinds.getByRole('button', { name: /^전체/ }).locator('small').innerText()); let sum = 0
+  for (const b of await kinds.getByRole('button').all()) { const n = Number(await b.locator('small').innerText()); await b.click(); assert.equal(await p.locator('.page .row').count(), n); assert.equal(await b.getAttribute('aria-pressed'), 'true'); if (!(await b.innerText()).startsWith('전체')) sum += n }
+  assert.equal(sum, total); await kinds.getByRole('button', { name: /^데이트 경로/ }).click(); await shot('news-kind'); assert.equal(await p.getByText('광안리').count(), 0); await kinds.getByRole('button', { name: /^세계 지도/ }).click(); await p.getByText('교토').waitFor(); await kinds.getByRole('button', { name: /^전체/ }).click()
   await visit('/'); await p.getByRole('link', { name: '소식', exact: true }).waitFor()
   await visit('/settings/theme'); await shot('theme')
   for (const [n, f] of [['풀밭', 'meadow'], ['맑은 날', 'sea'], ['복숭아', 'plum'], ['흰 종이', 'paper'], ['색종이', 'collage'], ['레트로 웹', 'retro']]) { await visit('/settings/theme'); await p.getByRole('button', { name: n, exact: true }).click(); await visit('/'); assert.equal(await p.evaluate(() => getComputedStyle(document.body).fontFamily.includes('Galmuri')), f === 'retro'); await shot(`mood-${f}`); if (f === 'retro') await p.locator('.duckboat').waitFor(); else assert.equal(await p.locator('.duckboat').count(), 0)

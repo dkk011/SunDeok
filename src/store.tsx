@@ -5,7 +5,7 @@ import { today } from './dates'
 import { Splash } from './splash'
 import { notifyPartner, pushKeep } from './push'
 
-export const TILES = ['calendar', 'course', 'diary', 'bucket', 'album', 'map', 'world', 'culture', 'food', 'habit', 'money', 'anniv', 'note']
+export const TILES = ['calendar', 'weather', 'course', 'diary', 'bucket', 'album', 'map', 'world', 'culture', 'food', 'habit', 'money', 'anniv', 'note']
 export const DEFAULTS: DataMap['settings'] = { nameA: '나', nameB: '너', start: '', theme: 'sea', tiles: TILES, hidden: [] }
 
 interface Store {

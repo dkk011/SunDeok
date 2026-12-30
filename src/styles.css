@@ -248,3 +248,14 @@ h1,h2{line-height:1.25;font-weight:700}
 .course li:not(:last-child)::before{content:'';position:absolute;left:19px;top:50%;height:100%;border-left:2px dashed var(--mute);opacity:.6}.course li[data-done]:not(:last-child)::before{border-left-style:solid;border-color:var(--both);opacity:1}
 .course [data-done] b,.lines [data-done]>span{color:var(--mute);text-decoration:line-through}.course b{font-weight:600}.course-sort{margin:8px 0 0 auto}
 .push{padding:12px 18px 16px}.push .toggle{font-size:16px}.push+.btn{margin-bottom:12px}[role=switch]:disabled{opacity:.45}
+
+/* 소식 종류 */
+.cats-row{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-20px;padding:3px 20px}.cats-row::-webkit-scrollbar{display:none}.cats-row button{flex:none;display:flex;align-items:center;gap:6px}.cats-row small{color:inherit;opacity:.75}.cats-row .new{width:8px;height:8px}
+/* 날씨 */
+.wx-pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}.wx-pair[data-one]{grid-template-columns:1fr}.wx-mini{min-width:0}.wx-mini>div{display:flex;align-items:center;gap:10px;margin:4px 0}.wx-mini>small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wx-mini svg.sky{width:36px;height:36px}.src{font-size:12px;color:var(--mute);text-decoration:underline}.tile .src{position:relative;z-index:2;align-self:flex-start;margin-top:10px;padding:4px 0}
+.wx{padding:14px 18px 16px}.wx header{display:flex;align-items:center;justify-content:space-between;min-height:44px}.wx header>span{display:flex;align-items:center;gap:7px;min-width:0}.wx header .dot{width:10px;height:10px}
+.wx-now{display:flex;align-items:center;gap:14px;margin:4px 0 10px}.wx-now svg.sky{width:58px;height:58px;stroke-width:1.6}.wx-now strong{font-size:52px;line-height:1;letter-spacing:-.04em}.wx-tip{padding:9px 14px;border-radius:14px;background:color-mix(in srgb,var(--sun) 70%,transparent);font-size:14px;margin-bottom:10px}
+.wx-days{list-style:none;padding:12px 0 0;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);text-align:center}.wx-days li{display:flex;flex-direction:column;align-items:center;gap:2px;font-variant-numeric:tabular-nums}.wx-days svg.sky{width:24px;height:24px;margin:3px 0}.wx-days span{color:var(--mute)}
+.sky{color:var(--both)}.sky.clear,.sky.partly{color:color-mix(in srgb,#E08A00 82%,var(--ink))}.sky.cloud,.sky.fog{color:var(--mute)}
+.btn.locate{display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:16px}
