@@ -1,13 +1,13 @@
 import { useState } from 'react'
-import { Check, ChevronLeft, ChevronRight, ExternalLink, Plus } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, ExternalLink, Plus, X } from 'lucide-react'
 import { useStore } from '../store'
-import { Dot, Empty, Page, Sheet, Stars, safeLink, useName, type Editing } from '../ui'
+import { Dot, Empty, HabitCheck, Page, Stars, safeLink, useName, type Editing } from '../ui'
 import { Photo } from '../photos'
 import { addDays, dayCount, diffDays, milestones, moment, nextYearly, pretty, shiftMonth, today, WEEK, weekday } from '../dates'
 import { FORMS, type FormKind } from '../schema'
 import { dLabel } from './main'
 import { regionName } from '../regions'
-import type { Item, Slot } from '../types'
+import type { Slot } from '../types'
 
 type P = { open: (e: Editing) => void }
 const Add = ({ kind, open }: P & { kind: FormKind }) => <button className="icon fill" aria-label={`${FORMS[kind].name} 추가`} onClick={() => open({ kind })}><Plus /></button>
@@ -58,14 +58,14 @@ export function Food({ open }: P) {
 }
 
 export function Habit({ open }: P) {
-  const { list, save, remove, me } = useStore(); const nameOf = useName(); const t = today()
-  const l = [...list('habit')].sort((a, b) => a.createdAt.localeCompare(b.createdAt)); const logs = list('habitlog')
-  const log = (h: string, d: string, s: Slot) => logs.find(x => x.data.habit === h && x.data.date === d && x.author === s)
+  const { list, me } = useStore(); const nameOf = useName(); const t = today()
+  const l = [...list('habit')].sort((a, b) => a.createdAt.localeCompare(b.createdAt))
   const week = Array.from({ length: 7 }, (_, i) => addDays(t, i - 6)); const other: Slot = me === 'a' ? 'b' : 'a'
   return <Page title="습관" action={<Add kind="habit" open={open} />}>
+    {l.length > 0 && <p className="lead marks">누를 때마다 바뀌어요. <span><Check />했어요</span> <span><X />못 했어요</span> <span>빈칸</span></p>}
     {l.map(h => <section className="habit" key={h.id}><button className="grow" onClick={() => open({ kind: 'habit', item: h })}><b>{h.data.title}</b></button>
       <div className="days"><span />{week.map(d => <small key={d}>{d === t ? '오늘' : WEEK[weekday(d)]}</small>)}
-        {[me, other].map(s => [<small key={s} className="nm">{nameOf(s)}</small>, ...week.map(d => { const x = log(h.id, d, s); return <button key={s + d} disabled={s !== me} className={`check ${s}`} aria-label={`${nameOf(s)} ${pretty(d)} ${h.data.title}`} aria-pressed={!!x} onClick={() => void (x ? remove(x) : save('habitlog', { habit: h.id, date: d }, `log:${h.id}:${d}:${me}`))}><Check /></button> })])}</div></section>)}
+        {[me, other].map(s => [<small key={s} className="nm">{nameOf(s)}</small>, ...week.map(d => <HabitCheck key={s + d} habit={h.id} date={d} who={s} label={`${nameOf(s)} ${pretty(d)} ${h.data.title}`} />)])}</div></section>)}
     {!l.length && <Empty onAdd={() => open({ kind: 'habit' })} label="습관 만들기">매일 같이 해볼 것을 정해요.</Empty>}</Page>
 }
 
@@ -96,20 +96,10 @@ export function Anniv({ open }: P) {
 }
 
 export function Note({ open }: P) {
-  const nameOf = useName(); const [view, setView] = useState<string>()
-  const l = [...useStore().list('note')].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)); const cur = l.find(i => i.id === view)
-  return <Page title="메모" action={<Add kind="note" open={open} />}><div className="notes">{l.map(i => <button key={i.id} onClick={() => setView(i.id)}><b>{i.data.title}</b><p>{i.data.body}</p><small><Dot who={i.author} />{nameOf(i.author)}, {moment(i.createdAt)}</small></button>)}</div>
-    {!l.length && <Empty onAdd={() => open({ kind: 'note' })} label="메모 쓰기">약속, 선물 후보, 뭐든 자유롭게 적어요.</Empty>}
-    {cur && <NoteSheet item={cur} onClose={() => setView(undefined)} onEdit={() => { setView(undefined); open({ kind: 'note', item: cur }) }} />}</Page>
-}
-
-function NoteSheet({ item: i, onClose, onEdit }: { item: Item<'note'>; onClose: () => void; onEdit: () => void }) {
   const nameOf = useName()
-  // 새로 저장할 때도 폰과 서버의 시계 차이로 두 시각이 조금 다를 수 있어 1분 넘게 벌어졌을 때만 고친 것으로 본다.
-  const edited = Date.parse(i.updatedAt) - Date.parse(i.createdAt) > 60000
-  return <Sheet title={i.data.title} onClose={onClose} action={<button className="btn" onClick={onEdit}>수정</button>}>
-    {i.data.body && <p className="memo">{i.data.body}</p>}
-    <p className="hint memo-info"><Dot who={i.author} />{nameOf(i.author)}, {moment(i.createdAt)}에 남겼어요{edited && <><br />{moment(i.updatedAt)}에 고쳤어요</>}</p></Sheet>
+  const l = [...useStore().list('note')].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  return <Page title="메모" action={<Add kind="note" open={open} />}><div className="notes">{l.map(i => <button key={i.id} onClick={() => open({ kind: 'note', item: i })}><b>{i.data.title}</b><p>{i.data.body}</p><small><Dot who={i.author} />{nameOf(i.author)}, {moment(i.createdAt)}</small></button>)}</div>
+    {!l.length && <Empty onAdd={() => open({ kind: 'note' })} label="메모 쓰기">약속, 선물 후보, 뭐든 자유롭게 적어요.</Empty>}</Page>
 }
 
 export function Recap() {

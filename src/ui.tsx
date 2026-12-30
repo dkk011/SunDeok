@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Camera, ChevronLeft, Star, X } from 'lucide-react'
+import { Camera, Check, ChevronLeft, Star, X } from 'lucide-react'
 import { useStore } from './store'
 import { Photo, shrink } from './photos'
 import { FORMS, type Field, type FormKind } from './schema'
 import { COUNTRIES, KOREA, SEOUL } from './regions'
 import { today } from './dates'
-import type { DataMap, Item, Who } from './types'
+import type { DataMap, Item, Slot, Who } from './types'
 
 export const go = (path: string) => { location.hash = path }
 
@@ -49,8 +49,17 @@ export const Stars = ({ n = 0 }: { n?: number }) => n > 0
 
 export const safeLink = (s?: string) => { try { const u = new URL(s ?? ''); return /^https?:$/.test(u.protocol) ? u.href : undefined } catch { return undefined } }
 
+/** 습관 한 칸. 누를 때마다 했어요, 못 했어요, 빈칸 순서로 바뀐다. 상대방 칸은 보기만 한다. */
+export function HabitCheck({ habit, date, who, label }: { habit: string; date: string; who: Slot; label: string }) {
+  const { list, me, save, remove } = useStore()
+  const log = list('habitlog').find(l => l.data.habit === habit && l.data.date === date && l.author === who), failed = !!log?.data.failed
+  const next = () => log && failed ? remove(log) : save('habitlog', { habit, date, ...(log && { failed: true }) }, log?.id ?? `log:${habit}:${date}:${me}`)
+  return <button className={`check ${who}`} disabled={who !== me} aria-label={`${label}, ${failed ? '못 했어요' : log ? '했어요' : '아직'}`} aria-pressed={!!log && !failed} data-failed={failed || undefined} onClick={() => void next()}>{failed ? <X /> : <Check />}</button>
+}
+
 type Draft = Record<string, unknown>
-export interface Editing { kind: FormKind; item?: Item; preset?: Draft }
+/** item만 있으면 읽기 화면이, write까지 있으면 수정 화면이 열린다. */
+export interface Editing { kind: FormKind; item?: Item; preset?: Draft; write?: boolean }
 
 export function EntrySheet({ edit, onClose }: { edit: Editing; onClose: () => void }) {
   const { save, remove, me, backend, toast, list } = useStore()

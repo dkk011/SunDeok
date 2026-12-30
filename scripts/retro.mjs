@@ -140,19 +140,20 @@ function boat({ eyes = 'open', mouth = 'smile', duck = 'open', quack = false, up
   over(all, outline(g))
   // 오리 앞쪽
   const d = oval(board(W, H), 31, 41, 25, 11, 'l'); for (let y = 0; y < 34; y++) for (let x = 24; x < W; x++) d.px[y][x] = '.'
-  oval(d, 18, 31, 9, 9, 'l'); oval(d, 18, 18, 10.6, 10, 'l')
-  d.tint('l', (x, y) => mix(x, y, y > 29 ? (y - 37) / 13 + (x - 30) / 90 : (y - 18) / 14 + (x - 18) / 30), 'm')
-  d.tint('l', (x, y) => mix(x, y, 1.25 - Math.hypot(x - 15, y - 12) / 5), 'L').tint('l', (x, y) => mix(x, y, 1.1 - Math.hypot((x - 20) / 2.6, y - 37) / 3), 'L')
+  oval(d, 18, 31, 9, 9, 'l'); oval(d, 18, 26, 10.6, 10, 'l') // 머리를 몸통에 바로 얹어 목이 짧은 러버덕 모양으로
+  d.tint('l', (x, y) => mix(x, y, y > 36 || Math.hypot((x - 18) / 10.6, (y - 26) / 10) > 1 ? (y - 37) / 13 + (x - 30) / 90 : (y - 26) / 14 + (x - 18) / 30), 'm')
+  d.tint('l', (x, y) => mix(x, y, 1.25 - Math.hypot(x - 15, y - 20) / 5), 'L').tint('l', (x, y) => mix(x, y, 1.1 - Math.hypot((x - 20) / 2.6, y - 39) / 3), 'L')
   oval(d, 38, 41, 9, 5, 'm').tint('m', (x, y) => ((x - 37) / 9) ** 2 + ((y - 39.6) / 4.6) ** 2 <= 1 && x > 28 && y < 45, 'l').stamp(44, 37, ['..mm', '.mm.', 'mm..'])
   outline(d)
   // 부리와 눈
   const beak = quack ? ['...kkkkkk', '.kkoooook', 'kooooooOk', 'kkkkkkOOk', '..krrrrrk', '.kkkkkrrk', 'kooooookk', '.kOOOOOk.', '..kkkkk..'] : ['...kkkkkk', '.kkoooook', 'kooooooOk', 'koooooOOk', 'kkkkkkkOk', '.kOOOOOk.', '..kkkkk..']
-  d.stamp(2, quack ? 16 : 17, beak)
-  d.stamp(13, 13, { open: ['.kk.', 'kwkk', 'kkkk', '.kk.'], shut: ['....', '....', 'kkkk'], up: ['.kk.', 'k..k', 'k..k'], heart: ['cc.cc', 'ccccc', '.ccc.', '..c..'] }[duck]).rect(16, 21, 3, 2, 'e')
+  d.stamp(2, quack ? 24 : 25, beak)
+  d.stamp(13, 21, { open: ['.kk.', 'kwkk', 'kkkk', '.kk.'], shut: ['....', '....', 'kkkk'], up: ['.kk.', 'k..k', 'k..k'], heart: ['cc.cc', 'ccccc', '.ccc.', '..c..'] }[duck]).rect(16, 29, 3, 2, 'e')
   return over(all, d).px.map(r => r.join(''))
 }
 const tiny = { heart: ['.cc.cc.', 'cwccccc', 'ccccccc', '.ccccc.', '..ccc..', '...c...'], small: ['c.c', 'ccc', '.c.'], drop: ['.w', 'wt', 'tt'], spark: ['..Y..', '..Y..', 'YYwYY', '..Y..', '..Y..'],
   moon: ['....YYYY..', '..YYYY....', '.YYYY.....', '.YYY......', 'YYYY......', 'YYYY......', 'YYYYY.....', '.YYYYY...Y', '.YYYYYYYYY', '..YYYYYYY.', '....YYY...'] }
+{ const b = board(W, H); b.stamp(0, 0, boat({ eyes: 'up', duck: 'up' })); save('boat', b) } // 로딩 화면
 writeFileSync(`${out}/boat.json`, JSON.stringify({ colors: COLORS, moods: {
   idle: boat({}), blink: boat({ eyes: 'shut', duck: 'shut' }), happy: boat({ eyes: 'up', mouth: 'laugh', duck: 'up', up: true }), quack: boat({ eyes: 'wide', mouth: 'oh', quack: true }),
   love: boat({ eyes: 'heart', mouth: 'laugh', duck: 'heart' }), wink: boat({ eyes: 'wink', duck: 'up' }),

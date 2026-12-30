@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { Backend } from './backend'
 import type { DataMap, Item, Kind, Slot } from './types'
 import { today } from './dates'
+import { Splash } from './splash'
 
 export const TILES = ['calendar', 'diary', 'bucket', 'album', 'map', 'world', 'culture', 'food', 'habit', 'money', 'anniv', 'note']
 export const DEFAULTS: DataMap['settings'] = { nameA: '나', nameB: '너', start: '', theme: 'sea', tiles: TILES, hidden: [] }
@@ -99,16 +100,20 @@ export function StoreProvider({ backend, me, setMe, local, signOut, children }: 
     }
   }, [items, me, setMe, local, signOut, ready, save, remove, toast, backend])
 
+  // 기록을 불러오기 전에는 index.html이 지난번 테마를 입혀 두므로 건드리지 않는다.
   useEffect(() => {
+    if (!ready) return
     const root = document.documentElement, css = getComputedStyle(root)
     root.dataset.theme = value.settings.theme
-    document.querySelector('meta[name=theme-color]')?.setAttribute('content', (css.getPropertyValue('--bar') || css.getPropertyValue('--bg')).trim())
-  }, [value.settings.theme])
+    const bar = (css.getPropertyValue('--bar') || css.getPropertyValue('--bg')).trim()
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', bar)
+    try { localStorage.setItem('sundeok-theme', `${value.settings.theme} ${bar}`) } catch { /* 저장이 막힌 브라우저에서는 기본 로딩 화면이 나온다 */ }
+  }, [ready, value.settings.theme])
 
   return <Ctx.Provider value={value}>
-    {ready ? children : <div className="splash">{failed
-      ? <><p>기록을 불러오지 못했어요.</p><button className="btn" onClick={() => void reload()}>다시 불러오기</button></>
-      : <p>불러오는 중</p>}</div>}
+    {ready ? children : failed
+      ? <div className="splash"><p>기록을 불러오지 못했어요.</p><button className="btn" onClick={() => void reload()}>다시 불러오기</button></div>
+      : <Splash />}
     <div className="toast" role="status" data-on={!!msg}>{msg}</div>
   </Ctx.Provider>
 }

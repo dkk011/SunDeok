@@ -10,10 +10,12 @@
     "test": "vitest run",
     "test:build": "vite build --mode e2e --outDir node_modules/.e2e --emptyOutDir",
     "icons": "node scripts/icons.mjs",
-    "retro": "node scripts/retro.mjs"
+    "retro": "node scripts/retro.mjs",
+    "collage": "node scripts/collage.mjs"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans-kr": "^6.0.1",
+    "@fontsource/jua": "^6.0.1",
     "@supabase/supabase-js": "^2.121.0",
     "@svg-maps/south-korea": "^2.0.0",
     "d3-geo": "^3.1.2",

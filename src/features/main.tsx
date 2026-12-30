@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, Bell, BookOpen, CalendarDays, Camera, Check, CheckCheck, Clapperboard, Globe, Images, ListChecks, Map as MapIcon, ChevronRight, LayoutGrid, LogOut, Milestone, NotebookPen, Paintbrush, Palette, Plus, Settings2, Sparkles, UsersRound, Utensils, Wallet, type LucideIcon } from 'lucide-react'
 import { useStore } from '../store'
-import { Dot, Empty, Page, Sheet, Stars, useName, type Editing } from '../ui'
+import { Dot, Empty, HabitCheck, Page, Sheet, Stars, useName, type Editing } from '../ui'
 import { Photo, shrink } from '../photos'
 import { dayCount, diffDays, milestones, monthGrid, nextHundred, nextYearly, pretty, today, WEEK, weekday } from '../dates'
 import { FORMS, type FormKind } from '../schema'
@@ -12,6 +12,8 @@ import type { Item } from '../types'
 const KoreaShapes = lazy(() => import('./korea'))
 const DuckBoat = lazy(() => import('./duckboat'))
 const Sunset = lazy(() => import('./sunset'))
+const Friends = lazy(() => import('./collage'))
+const Kraft = lazy(() => import('./collage').then(m => ({ default: m.Kraft })))
 const WorldShapes = lazy(() => import('./maps').then(m => ({ default: m.WorldShapes })))
 
 export const FEATURES: { id: string; path: string; name: string; icon: LucideIcon; form: FormKind }[] = [
@@ -62,15 +64,16 @@ function Together({ onDecorate }: { onDecorate: () => void }) {
   return <section className="hero" data-cover={!!settings.photo || undefined}>
     {settings.photo && <Photo path={settings.photo} className="cover" alt="우리 표지 사진" />}
     {!settings.photo && settings.theme === 'retro' && <Suspense fallback={null}><DuckBoat /></Suspense>}
+    {!settings.photo && settings.theme === 'collage' && <Suspense fallback={null}><Friends /></Suspense>}
     <button className="icon decorate" aria-label="첫 화면 꾸미기" onClick={onDecorate}><Paintbrush /></button>
-    <p className="count">{n > 0 ? <><small>함께한 지</small><strong>{n.toLocaleString('ko-KR')}<span>일째</span></strong></> : <><small>만나는 날까지</small><strong>{1 - n}<span>일</span></strong></>}</p>
+    <div className="card"><p className="count">{n > 0 ? <><small>함께한 지</small><strong>{n.toLocaleString('ko-KR')}<span>일째</span></strong></> : <><small>만나는 날까지</small><strong>{1 - n}<span>일</span></strong></>}</p>
     <div className="steps" role="img" aria-label={`다음 100일까지 ${Math.round(k * 100)}%`}>{Array.from({ length: 10 }, (_, i) => <i key={i}><b style={{ width: `${Math.max(0, Math.min(1, k * 10 - i)) * 100}%` }} /></i>)}</div>
-    <p className="next">{next.date === t ? `오늘이 ${next.n}일이에요` : `${next.n}일까지 ${diffDays(t, next.date)}일 남았어요`}<span>{pretty(next.date)}</span></p>
+    <p className="next">{next.date === t ? `오늘이 ${next.n}일이에요` : `${next.n}일까지 ${diffDays(t, next.date)}일 남았어요`}<span>{pretty(next.date)}</span></p></div>
   </section>
 }
 
 function Tile({ id, wide }: { id: string; wide: boolean }) {
-  const { list, me, pair, save, remove } = useStore()
+  const { list, me, pair, save } = useStore()
   const nameOf = useName()
   const up = useUpcoming(), annivOn = useAnnivOn()
   const t = today()
@@ -110,9 +113,9 @@ function Tile({ id, wide }: { id: string; wide: boolean }) {
     case 'culture': { const l = latest(list('culture')); return wide && l.length ? lines(l.map(i => ({ id: i.id, title: i.data.title, side: <Stars n={i.data.rating} /> }))) : <><strong>{l.length}<small>편</small></strong><p>{l[0]?.data.title ?? '아직 기록이 없어요'}</p></> }
     case 'food': { const l = list('food'), want = l.filter(i => !i.data.visited); return wide && want.length ? lines(want.map(i => ({ id: i.id, title: i.data.title, side: <small>{i.data.area}</small> }))) : <><strong>{l.length - want.length}<small>곳</small></strong><p>가보고 싶은 곳 {want.length}</p></> }
     case 'habit': {
-      const h = [...list('habit')].sort((a, b) => a.createdAt.localeCompare(b.createdAt)), logs = list('habitlog').filter(l => l.data.date === t && h.some(x => x.id === l.data.habit)), mine = logs.filter(l => l.author === me)
+      const h = [...list('habit')].sort((a, b) => a.createdAt.localeCompare(b.createdAt)), logs = list('habitlog').filter(l => !l.data.failed && l.data.date === t && h.some(x => x.id === l.data.habit)), mine = logs.filter(l => l.author === me)
       const other = <p>{nameOf(me === 'a' ? 'b' : 'a')} {logs.length - mine.length}개 완료</p>
-      return wide && h.length ? <><ul className="lines">{h.slice(0, 4).map(x => { const log = mine.find(l => l.data.habit === x.id); return <li key={x.id}><button className="check" aria-label={`오늘 ${x.data.title}`} aria-pressed={!!log} onClick={() => void (log ? remove(log) : save('habitlog', { habit: x.id, date: t }, `log:${x.id}:${t}:${me}`))}><Check /></button><span>{x.data.title}</span></li> })}</ul>{other}</> : <><strong>{mine.length}<small> / {h.length}</small></strong>{other}</>
+      return wide && h.length ? <><ul className="lines">{h.slice(0, 4).map(x => <li key={x.id}><HabitCheck habit={x.id} date={t} who={me} label={`오늘 ${x.data.title}`} /><span>{x.data.title}</span></li>)}</ul>{other}</> : <><strong>{mine.length}<small> / {h.length}</small></strong>{other}</>
     }
     case 'money': { const l = list('money').filter(i => i.data.date.startsWith(t.slice(0, 7))), s = l.reduce((n, i) => n + i.data.amount, 0), a = l.filter(i => i.data.paidBy === 'a').reduce((n, i) => n + i.data.amount, 0); return <><b className="sum">{s.toLocaleString('ko-KR')}원</b>{wide && s > 0 && <div className="split">{pair.map(w => <i key={w} className={w} style={{ flexGrow: w === 'a' ? a : s - a }} />)}</div>}<p>{Number(t.slice(5, 7))}월에 쓴 돈</p></> }
     case 'anniv': return up[0] ? <><strong>{dLabel(up[0].date)}</strong><p>{up[0].title}</p></> : null
@@ -163,6 +166,7 @@ export function Home({ open }: { open: (e: Editing) => void }) {
     <div className="mosaic">{shown.map(id => { const f = FEATURES.find(x => x.id === id)!, l = look(id); return <section key={id} className={`tile c-${l.tint}`} data-wide={l.wide || undefined}><h2><a href={`#${f.path}`}><f.icon />{l.name}</a>{!(l.wide && ACTION[id]) && <button className="quickadd" aria-label={`${FORMS[f.form].name} 바로 남기기 (${l.name})`} onClick={() => open({ kind: f.form })}><Plus /></button>}</h2><Tile id={id} wide={l.wide} />{l.wide && ACTION[id] && <button className="act" onClick={() => open({ kind: f.form })}>{ACTION[id]}</button>}</section> })}</div>
     {!shown.length && <Empty onAdd={() => setSheet('blocks')} label="블록 고르기">첫 화면이 비어 있어요. 자주 보는 것부터 놓아보세요.</Empty>}
     {settings.theme === 'retro' && <Suspense fallback={<div className="sunset" />}><Sunset /></Suspense>}
+    {settings.theme === 'collage' && <Suspense fallback={null}><Kraft /></Suspense>}
     {sheet === 'deco' && <Decorate onClose={() => setSheet(undefined)} />}
     {sheet === 'blocks' && <Gallery onClose={() => setSheet(undefined)} />}
   </main>
@@ -236,7 +240,7 @@ export function More() {
   </Page>
 }
 
-const THEMES = [['sea', '맑은 날'], ['meadow', '풀밭'], ['plum', '복숭아'], ['paper', '흰 종이'], ['night', '밤'], ['retro', '레트로 웹']]
+const THEMES = [['sea', '맑은 날'], ['meadow', '풀밭'], ['plum', '복숭아'], ['paper', '흰 종이'], ['night', '밤'], ['retro', '레트로 웹'], ['collage', '색종이']]
 
 const usePut = () => { const { settings, save } = useStore(); return (x: Partial<typeof settings>) => save('settings', { ...settings, ...x }, 'settings') }
 
@@ -249,7 +253,7 @@ export function Settings() {
     <nav className="sets" aria-label="화면">{row('/settings/theme', Palette, '색', THEMES.find(t => t[0] === settings.theme)?.[1])}{row('/settings/blocks', LayoutGrid, '블록 순서', `${settings.tiles.length - settings.hidden.length}개 보임`)}</nav>
     <nav className="sets" aria-label="기록">{row('/more', BookOpen, '모든 기록')}{row('/recap', Sparkles, '올해 돌아보기')}</nav>
     {signOut && <div className="sets"><button className="set" onClick={signOut}><span className="badge"><LogOut /></span><b>로그아웃</b></button></div>}
-    <p className="credit">글꼴 IBM Plex Sans KR, Galmuri (OFL), 세계 지도 Natural Earth, 한국 지도 <a href="https://mapsvg.com/maps/south-korea" target="_blank" rel="noopener noreferrer">MapSVG</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>, 색 변경)</p>
+    <p className="credit">글꼴 IBM Plex Sans KR, Galmuri, Jua (OFL), 세계 지도 Natural Earth, 한국 지도 <a href="https://mapsvg.com/maps/south-korea" target="_blank" rel="noopener noreferrer">MapSVG</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>, 색 변경)</p>
   </Page>
 }
 

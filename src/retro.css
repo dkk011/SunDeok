@@ -37,7 +37,7 @@ html[data-theme=retro]{
   .btn:active,.act:active,.icon.fill:active{translate:0 3px}
   .icon.fill{background:var(--a2);color:#17122F;width:40px;height:40px;margin:3px;box-shadow:var(--px),inset 0 -4px 0 #c24a14,inset 0 3px 0 #ffffff59}
   :focus-visible{outline:3px dashed var(--both);outline-offset:4px}
-  .check{border:3px solid #17122F;background:var(--card)}.check[aria-pressed=true]{background:var(--b2);border-color:#17122F;color:#17122F}.check svg{width:18px;height:18px}
+  .check{border:3px solid #17122F;background:var(--card)}.check[aria-pressed=true]{background:var(--b2);border-color:#17122F;color:#17122F}.check[data-failed]{background:#D8C9A3;border-color:#17122F;color:#17122F}.check svg{width:18px;height:18px}.marks svg.lucide{width:14px;height:14px}
   [role=switch]{border:3px solid #17122F;height:30px;background:#E5D6AF}[role=switch]::after{top:3px;left:3px;width:18px;height:18px;background:#17122F}[role=switch]:checked{background:var(--b2)}[role=switch]:checked::after{translate:18px}
 
   /* 첫 화면: 밤하늘, 주황 띠, 청록 바탕의 창, 보라 바닥글 */
@@ -77,7 +77,12 @@ html[data-theme=retro]{
   /* 바닥글: 노을 지는 호숫가 */
   .sunset{position:relative;height:312px;overflow:hidden;border-top:3px solid #17122F;border-bottom:env(safe-area-inset-bottom) solid #17122F;box-sizing:content-box}
   .sunset canvas{display:block;image-rendering:pixelated}.sunset button{position:absolute;inset:0;width:100%;touch-action:manipulation}.sunset button:focus-visible{outline-offset:-8px;outline-color:#FBEFD2}
-  .cal [data-way]{animation-timing-function:steps(4)}
+
+  /* 로딩: 밤바다에 뜬 오리배와 칸칸이 차는 막대 */
+  .loading{position:fixed;inset:0;z-index:5;gap:22px;color:var(--on);background:url('./retro/sky.svg') 0 0/144px 144px,var(--grid),linear-gradient(#17122F 55%,#2B1F73)}
+  .load{width:186px;height:200px;border-bottom:0}.load i{top:0;left:0;width:186px;height:162px;background:url('./retro/boat.svg') center/contain no-repeat;animation:float 1.6s steps(1) infinite}
+  .load i+i{top:auto;bottom:0;height:18px;mix-blend-mode:normal;border:3px solid var(--on);background:repeating-linear-gradient(90deg,var(--a2) 0 15px,#17122F 15px 18px) 3px 3px/0 6px no-repeat #17122F;animation:fill 1.8s steps(10) infinite}
+  .loading p{font-size:15px}.loading p::after{content:'...';display:inline-block;width:3ch;text-align:left;overflow:hidden;vertical-align:bottom;animation:dots 1.2s steps(4) infinite}
 
   /* 안쪽 화면 */
   .bar{margin:0 -20px 20px;padding-inline:20px;padding-bottom:14px;color:var(--on);background:url('./retro/sky.svg') 0 0/144px 144px,var(--grid),#17122F;border-bottom:6px solid var(--a2)}
@@ -121,3 +126,6 @@ html[data-theme=retro]{
 /* 테마 카드 미리보기도 도트 느낌으로 */
 .themes [data-theme=retro]{border-radius:0;font-family:Galmuri,sans-serif}.themes [data-theme=retro] i{border-radius:0}
 @keyframes hop{50%{translate:0 -9px}}
+@keyframes float{25%{translate:0 -3px}50%{translate:0 -6px}75%{translate:0 -3px}}
+@keyframes fill{to{background-size:174px 6px}}
+@keyframes dots{from{width:0}}

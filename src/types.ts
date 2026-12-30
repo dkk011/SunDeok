@@ -14,7 +14,7 @@ export interface DataMap {
   diary: { title: string; date: string; body: string; photo?: string }
   culture: { title: string; type: string; date: string; rating: number; memo?: string }
   habit: { title: string }
-  habitlog: { habit: string; date: string }
+  habitlog: { habit: string; date: string; /** 못 한 날. 없으면 해낸 날 */ failed?: boolean }
   food: { title: string; area?: string; link?: string; rating?: number; memo?: string; visited?: boolean }
   money: { title: string; amount: number; date: string; paidBy: Slot; category: string }
   note: { title: string; body?: string }

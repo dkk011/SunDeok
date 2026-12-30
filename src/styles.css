@@ -63,10 +63,14 @@ h1,h2{line-height:1.25;font-weight:700}
 .album{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}.album button{position:relative;aspect-ratio:1;overflow:hidden;border-radius:8px}.album .photo{height:100%}
 .album button:first-child{grid-area:span 2/span 2}.album span:not(.photo){position:absolute;inset:auto 0 0;padding:18px 8px 6px;font-size:13px;color:#fff;background:linear-gradient(transparent,#000a);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .notes{columns:2;column-gap:10px}.notes button{display:block;width:100%;break-inside:avoid;background:var(--sun);border-radius:18px;padding:16px;margin-bottom:10px}.notes p{font-size:14px;white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:8;-webkit-box-orient:vertical;overflow:hidden}.notes small{display:block;margin-top:10px}
+/* 읽기 화면 */
+.view .photo{width:auto;max-width:100%;max-height:58dvh;margin:0 auto 14px;border-radius:16px}.view span.photo{width:100%;height:240px}.when{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px;color:var(--mute)}.when .tag{color:var(--ink)}
+.view dl{margin-bottom:14px}.view dl div{display:flex;gap:14px;align-items:center;min-height:36px;font-size:15px}.view dt{width:76px;flex:none;color:var(--mute);font-size:14px}.view dd{margin:0;min-width:0;display:flex;align-items:center}.view dd .dot{margin-right:7px;width:10px;height:10px}.view dd .link{display:inline-flex;align-items:center;gap:5px;font-size:15px}.view dd .link svg{width:16px;height:16px}.view dd .stars svg{width:18px;height:18px}
 .memo{white-space:pre-wrap}.memo+.memo-info{margin-top:20px;padding-top:14px;border-top:1px solid var(--line)}.sheet header .btn{min-height:44px;padding:8px 20px;white-space:nowrap}
 .habit{background:var(--card);border-radius:22px;padding:16px;margin-bottom:12px}.days{display:grid;grid-template-columns:minmax(44px,auto) repeat(7,1fr);gap:8px 2px;align-items:center;justify-items:center;margin-top:12px}
 .days .nm{justify-self:start;max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.days .check[aria-pressed=true].a{background:var(--a2);border-color:var(--a2);color:#23110A}.days .check[aria-pressed=true].b{background:var(--b2);border-color:var(--b2);color:#23110A}
 .days .check:disabled{border-style:dashed;cursor:default}
+.check[data-failed]{background:color-mix(in srgb,var(--ink) 14%,transparent);border-color:transparent;color:var(--mute)}.marks{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:14px}.marks span{display:flex;align-items:center;gap:4px}.marks svg{width:15px;height:15px;stroke-width:3}
 .ledger{background:var(--card);border-radius:22px;padding:12px 18px 18px;margin-bottom:12px}.ledger strong{font-size:34px;letter-spacing:-.03em}.ledger p{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px}.ledger .hint{margin-top:6px}
 .mv{display:flex;align-items:center;margin-left:-14px}.split{display:flex;gap:3px;height:10px;margin:8px 0}.split i{background:var(--a2);border-radius:5px;flex-basis:0}.split .b{background:var(--b2)}
 .cats{margin:18px 0 8px;font-size:14px}.cats>div{display:grid;grid-template-columns:52px 1fr auto;gap:10px;align-items:center;margin-bottom:8px}.cats .meter{margin:0}
@@ -78,7 +82,7 @@ h1,h2{line-height:1.25;font-weight:700}
 .cal .photo{position:absolute;inset:0;height:100%;filter:brightness(.62)}.cal [data-pic] b{color:#fff}.cal [data-pic][aria-pressed=true]{outline:3px solid var(--both)}
 .cal button i:not(.dot){display:flex;gap:3px;position:relative;margin-top:3px}.mini em{position:absolute;left:50%;bottom:0;translate:-50%;width:5px;height:5px;background:var(--a2);rotate:45deg}
 .cal button small{position:relative;max-width:100%;padding:0 1px;font-size:10px;line-height:13px;letter-spacing:-.04em;font-weight:600;color:var(--both);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.off,.cal button small.off,.mini [data-red]:not([data-today]){color:var(--a)}.cal [data-pic] small,.cal [data-pic] small.off{color:#fff}
-.swipe{touch-action:pan-y pinch-zoom;min-height:70dvh}.cal [data-way]{animation:turn .2s ease-out}.cal [data-way=prev]{--from:-36px}@keyframes turn{from{translate:var(--from,36px) 0;opacity:.2}}
+.swipe{touch-action:pan-y pinch-zoom;min-height:70dvh}.months{margin-inline:-20px;overflow:hidden}.track{display:flex;align-items:flex-start;width:300%;transform:translate3d(-33.3333%,0,0);will-change:transform}.track .grid{flex:1;min-width:0;padding:3px 20px;align-content:start}
 .legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mute);margin:12px 0}.ringkey{display:inline-block;width:12px;height:12px;border:2px solid var(--a2);border-radius:50%;margin-right:5px;vertical-align:-2px}
 .group{margin:0 0 28px}.group h2{font-size:18px;display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
 /* 지도 */
@@ -139,6 +143,10 @@ h1,h2{line-height:1.25;font-weight:700}
 /* 배경 */
 .backdrop{position:fixed;inset:0;height:100lvh;z-index:-1;background:radial-gradient(75% 42% at 100% 4%,var(--m1),transparent),radial-gradient(85% 46% at 0 34%,var(--m2),transparent),radial-gradient(90% 44% at 100% 66%,var(--m3),transparent),radial-gradient(90% 40% at 10% 100%,var(--m1),transparent),var(--bg)}
 .splash,.login{background:none}
+/* 로딩: 두 사람 색의 점이 만났다 떨어진다 */
+.loading>*{animation:appear .25s .15s both}@keyframes appear{from{opacity:0}}
+.load{position:relative;width:88px;height:36px}.load i{position:absolute;top:5px;left:31px;width:26px;height:26px;border-radius:50%;background:var(--a2);animation:meet 1.3s ease-in-out infinite alternate}.load i+i{background:var(--b2);mix-blend-mode:multiply;animation-direction:alternate-reverse}
+[data-theme=night] .load i+i{mix-blend-mode:screen}@keyframes meet{from{translate:-28px}to{translate:28px}}
 /* 머리글 */
 /* 반투명 블록 */
 .tile,.sets,.hero,.entry,.ledger,.habit,.soon,.c-paper{background:var(--glass)}
@@ -152,6 +160,7 @@ h1,h2{line-height:1.25;font-weight:700}
 .act{width:100%;min-height:46px;margin-top:14px;border-radius:14px;text-align:center;font-size:14px;font-weight:600;background:color-mix(in srgb,var(--both) 13%,transparent)}
 .act:active{background:color-mix(in srgb,var(--both) 24%,transparent)}
 /* 함께한 날 */
+.card{display:contents}
 .hero{position:relative;isolation:isolate;overflow:hidden;margin:12px 16px 0;padding:18px 18px 16px}
 .count small{display:block;font-size:14px}.count strong{font-size:58px;line-height:1.05;letter-spacing:-.05em}.count span{font-size:19px;letter-spacing:0;margin-left:5px}
 .next{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;font-size:14px}.next span{color:var(--mute)}

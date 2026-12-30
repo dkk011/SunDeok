@@ -6,6 +6,8 @@ import { EntrySheet, type Editing } from './ui'
 import type { Slot } from './types'
 import { Home, More, News, Settings, SettingsBlocks, SettingsTheme, SettingsUs } from './features/main'
 import { Calendar } from './features/calendar'
+import { Splash } from './splash'
+import { ViewSheet } from './features/view'
 import { Album, Anniv, Bucket, Culture, Diary, Food, Habit, Money, Note, Recap } from './features/lists'
 const Maps = lazy(() => import('./features/maps'))
 
@@ -42,9 +44,9 @@ function Remote() {
   }, [db, uid, attempt])
   const signOut = () => void db.auth.signOut({ scope: 'local' })
 
-  if (session === undefined) return <div className="splash"><p>불러오는 중</p></div>
+  if (session === undefined) return <Splash />
   if (!session) return <Login />
-  if (!me) return <div className="splash"><p>불러오는 중</p></div>
+  if (!me) return <Splash />
   if (me === 'error') return <div className="splash"><p>연결하지 못했어요.</p><button className="btn" onClick={() => setAttempt(n => n + 1)}>다시 연결하기</button></div>
   if (me === 'none') return <div className="splash"><p>이 계정은 SunDeok에 등록되어 있지 않아요.<br />supabase/members.sql을 실행했는지 확인해 주세요.</p><button className="btn" onClick={signOut}>다른 계정으로 로그인</button></div>
   return <StoreProvider key={uid} backend={backend} me={me} local={false} signOut={signOut}><Shell /></StoreProvider>
@@ -107,7 +109,8 @@ function Shell() {
     }
   })()
   return <>
-    <Suspense fallback={<main className="page" />}>{screen}</Suspense>
-    {edit && <EntrySheet key={edit.item?.id ?? edit.kind} edit={edit} onClose={() => setEdit(undefined)} />}
+    <Suspense fallback={<Splash />}>{screen}</Suspense>
+    {edit?.item && !edit.write ? <ViewSheet key={`view:${edit.item.id}`} item={edit.item} onClose={() => setEdit(undefined)} onEdit={item => setEdit({ ...edit, item, write: true })} />
+      : edit && <EntrySheet key={edit.item?.id ?? edit.kind} edit={edit} onClose={() => setEdit(undefined)} />}
   </>
 }
