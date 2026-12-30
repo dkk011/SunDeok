@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, Bell, BookOpen, CalendarDays, Camera, Check, CheckCheck, Clapperboard, Globe, Images, ListChecks, Map as MapIcon, ChevronRight, LayoutGrid, LogOut, Milestone, NotebookPen, Paintbrush, Palette, Plus, Settings2, Sparkles, UsersRound, Utensils, Wallet, type LucideIcon } from 'lucide-react'
 import { useStore } from '../store'
-import { Dot, Empty, HabitCheck, Page, Sheet, Stars, useName, type Editing } from '../ui'
+import { Dot, Empty, HabitCheck, Page, Sheet, Stars, useHabits, useName, usePlaces, type Editing } from '../ui'
 import { Photo, shrink } from '../photos'
 import { dayCount, diffDays, milestones, monthGrid, nextHundred, nextYearly, pretty, today, WEEK, weekday } from '../dates'
 import { FORMS, type FormKind } from '../schema'
@@ -12,7 +12,7 @@ import type { Item } from '../types'
 const KoreaShapes = lazy(() => import('./korea'))
 const DuckBoat = lazy(() => import('./duckboat'))
 const Sunset = lazy(() => import('./sunset'))
-const Friends = lazy(() => import('./collage'))
+const Dolls = lazy(() => import('./collage'))
 const Kraft = lazy(() => import('./collage').then(m => ({ default: m.Kraft })))
 const WorldShapes = lazy(() => import('./maps').then(m => ({ default: m.WorldShapes })))
 
@@ -64,7 +64,7 @@ function Together({ onDecorate }: { onDecorate: () => void }) {
   return <section className="hero" data-cover={!!settings.photo || undefined}>
     {settings.photo && <Photo path={settings.photo} className="cover" alt="우리 표지 사진" />}
     {!settings.photo && settings.theme === 'retro' && <Suspense fallback={null}><DuckBoat /></Suspense>}
-    {!settings.photo && settings.theme === 'collage' && <Suspense fallback={null}><Friends /></Suspense>}
+    {!settings.photo && settings.theme === 'collage' && <Suspense fallback={null}><Dolls /></Suspense>}
     <button className="icon decorate" aria-label="첫 화면 꾸미기" onClick={onDecorate}><Paintbrush /></button>
     <div className="card"><p className="count">{n > 0 ? <><small>함께한 지</small><strong>{n.toLocaleString('ko-KR')}<span>일째</span></strong></> : <><small>만나는 날까지</small><strong>{1 - n}<span>일</span></strong></>}</p>
     <div className="steps" role="img" aria-label={`다음 100일까지 ${Math.round(k * 100)}%`}>{Array.from({ length: 10 }, (_, i) => <i key={i}><b style={{ width: `${Math.max(0, Math.min(1, k * 10 - i)) * 100}%` }} /></i>)}</div>
@@ -75,7 +75,7 @@ function Together({ onDecorate }: { onDecorate: () => void }) {
 function Tile({ id, wide }: { id: string; wide: boolean }) {
   const { list, me, pair, save } = useStore()
   const nameOf = useName()
-  const up = useUpcoming(), annivOn = useAnnivOn()
+  const up = useUpcoming(), annivOn = useAnnivOn(), habits = useHabits(), places = usePlaces()
   const t = today()
   const latest = <T extends { data: { date: string }; createdAt: string }>(l: T[]) => [...l].sort((a, b) => (b.data.date + b.createdAt).localeCompare(a.data.date + a.createdAt))
   const lines = (l: { id: string; title: string; side?: ReactNode }[]) => <ul className="lines">{l.slice(0, 3).map(x => <li key={x.id}><span>{x.title}</span>{x.side}</li>)}</ul>
@@ -104,16 +104,16 @@ function Tile({ id, wide }: { id: string; wide: boolean }) {
       return <div className="pair">{pair.map(w => { const x = p.find(i => i.author === w); return <figure key={w}>{x ? <Photo path={x.data.photo} alt={x.data.caption} /> : <span className="blank">아직 없어요</span>}<figcaption><Dot who={w} />{nameOf(w)}{x && <small>{pretty(x.data.date)}</small>}</figcaption></figure> })}</div>
     }
     case 'map': {
-      const l = list('place').filter(i => !i.data.region.startsWith('world:')); const last = latest(l)[0]
+      const l = places.been.filter(i => !i.data.region.startsWith('world:')), want = places.wish.filter(i => !i.data.region.startsWith('world:')).length; const last = latest(l)[0]
       const on = new Set(l.map(i => i.data.region.startsWith('seoul:') ? 'kr:서울' : i.data.region))
-      return <div className="mapmini"><div><strong>{on.size}<small>/ 17곳</small></strong><p>{last ? `최근 ${regionName(last.data.region)}` : '어디부터 가볼까요'}</p></div>
+      return <div className="mapmini"><div><strong>{on.size}<small>/ 17곳</small></strong><p>{want ? `가보고 싶은 곳 ${want}` : last ? `최근 ${regionName(last.data.region)}` : '어디부터 가볼까요'}</p></div>
         {wide && <Suspense fallback={<div className="korea" />}><KoreaShapes on={on} /></Suspense>}</div>
     }
-    case 'world': { const l = latest(list('place').filter(i => i.data.region.startsWith('world:'))); const names = [...new Set(l.map(i => regionName(i.data.region)))]; return <>{wide && <Suspense fallback={<div className="world" />}><WorldShapes on={new Set(l.map(i => i.data.region))} /></Suspense>}<strong>{names.length}<small>개국</small></strong><p>{names.length ? names.join(', ') : '첫 여행지를 골라요'}</p></> }
+    case 'world': { const l = latest(places.been.filter(i => i.data.region.startsWith('world:'))); const names = [...new Set(l.map(i => regionName(i.data.region)))]; return <>{wide && <Suspense fallback={<div className="world" />}><WorldShapes on={new Set(l.map(i => i.data.region))} /></Suspense>}<strong>{names.length}<small>개국</small></strong><p>{names.length ? names.join(', ') : '첫 여행지를 골라요'}</p></> }
     case 'culture': { const l = latest(list('culture')); return wide && l.length ? lines(l.map(i => ({ id: i.id, title: i.data.title, side: <Stars n={i.data.rating} /> }))) : <><strong>{l.length}<small>편</small></strong><p>{l[0]?.data.title ?? '아직 기록이 없어요'}</p></> }
     case 'food': { const l = list('food'), want = l.filter(i => !i.data.visited); return wide && want.length ? lines(want.map(i => ({ id: i.id, title: i.data.title, side: <small>{i.data.area}</small> }))) : <><strong>{l.length - want.length}<small>곳</small></strong><p>가보고 싶은 곳 {want.length}</p></> }
     case 'habit': {
-      const h = [...list('habit')].sort((a, b) => a.createdAt.localeCompare(b.createdAt)), logs = list('habitlog').filter(l => !l.data.failed && l.data.date === t && h.some(x => x.id === l.data.habit)), mine = logs.filter(l => l.author === me)
+      const h = habits, logs = list('habitlog').filter(l => !l.data.failed && l.data.date === t && h.some(x => x.id === l.data.habit)), mine = logs.filter(l => l.author === me)
       const other = <p>{nameOf(me === 'a' ? 'b' : 'a')} {logs.length - mine.length}개 완료</p>
       return wide && h.length ? <><ul className="lines">{h.slice(0, 4).map(x => <li key={x.id}><HabitCheck habit={x.id} date={t} who={me} label={`오늘 ${x.data.title}`} /><span>{x.data.title}</span></li>)}</ul>{other}</> : <><strong>{mine.length}<small> / {h.length}</small></strong>{other}</>
     }
@@ -138,8 +138,8 @@ const SEEN = 'sundeok-seen'
 function useNews() {
   const { list, me } = useStore()
   return FEATURES.filter(f => f.id !== 'world').flatMap(f => list(f.form).map(i => ({
-    id: i.id, at: i.createdAt, author: i.author, icon: f.icon, kind: FORMS[f.form].name,
-    path: i.kind === 'place' && i.data.region.startsWith('world:') ? '/world' : f.path,
+    id: i.id, at: i.createdAt, author: i.author, icon: f.icon, kind: i.kind === 'place' && i.data.wish ? '가보고 싶은 곳' : FORMS[f.form].name,
+    path: i.kind === 'place' ? `${i.data.region.startsWith('world:') ? '/world' : '/map'}${i.data.wish ? '/wish' : ''}` : f.path,
     title: i.kind === 'photo' ? i.data.caption || '새 사진' : i.data.title,
   }))).filter(i => i.author !== me).sort((x, y) => y.at.localeCompare(x.at)).slice(0, 50)
 }

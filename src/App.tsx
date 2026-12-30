@@ -98,6 +98,8 @@ function Shell() {
       case '/album': return <Album {...p} />
       case '/map': return <Maps key="map" {...p} />
       case '/world': return <Maps key="world" world {...p} />
+      case '/map/wish': return <Maps key="map-wish" wish {...p} />
+      case '/world/wish': return <Maps key="world-wish" world wish {...p} />
       case '/culture': return <Culture {...p} />
       case '/food': return <Food {...p} />
       case '/habit': return <Habit {...p} />

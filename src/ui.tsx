@@ -49,6 +49,17 @@ export const Stars = ({ n = 0 }: { n?: number }) => n > 0
 
 export const safeLink = (s?: string) => { try { const u = new URL(s ?? ''); return /^https?:$/.test(u.protocol) ? u.href : undefined } catch { return undefined } }
 
+/** 지도에 남긴 곳을 다녀온 곳과 가보고 싶은 곳으로 나눈다. */
+type Visited = Item<'place'> & { data: { date: string } }
+export function usePlaces() {
+  const all = useStore().list('place')
+  return { been: all.filter((i): i is Visited => !i.data.wish), wish: all.filter(i => i.data.wish) }
+}
+/** 둘이 정한 순서대로 늘어놓은 습관 */
+export function useHabits() {
+  const { list, settings } = useStore(), at = (id: string) => { const i = settings.habits?.indexOf(id) ?? -1; return i < 0 ? Infinity : i }
+  return [...list('habit')].sort((a, b) => { const x = at(a.id), y = at(b.id); return x === y ? a.createdAt.localeCompare(b.createdAt) : x < y ? -1 : 1 })
+}
 /** 습관 한 칸. 누를 때마다 했어요, 못 했어요, 빈칸 순서로 바뀐다. 상대방 칸은 보기만 한다. */
 export function HabitCheck({ habit, date, who, label }: { habit: string; date: string; who: Slot; label: string }) {
   const { list, me, save, remove } = useStore()
@@ -63,11 +74,12 @@ export interface Editing { kind: FormKind; item?: Item; preset?: Draft; write?: 
 
 export function EntrySheet({ edit, onClose }: { edit: Editing; onClose: () => void }) {
   const { save, remove, me, backend, toast, list } = useStore()
-  const { name, fields } = FORMS[edit.kind]
+  const { name: kindName, fields: all } = FORMS[edit.kind]
   const [d, setD] = useState<Draft>(() => {
-    if (edit.item) return { ...edit.item.data }
     const base: Draft = {}
-    for (const f of fields) {
+    // 날짜 없이 저장된 가보고 싶은 곳을 다녀온 곳으로 바꿀 때는 오늘을 채워 둔다.
+    if (edit.item) return { ...(all.some(f => f.key === 'date' && f.required) && { date: today() }), ...edit.item.data }
+    for (const f of all) {
       if (f.type === 'date' && f.required) base[f.key] = today()
       if (f.type === 'who') base[f.key] = 'both'
       if (f.type === 'slot') base[f.key] = me
@@ -77,6 +89,7 @@ export function EntrySheet({ edit, onClose }: { edit: Editing; onClose: () => vo
     }
     return { ...base, ...edit.preset }
   })
+  const fields = all.filter(f => !(f.unless && d[f.unless])), name = d.wish ? '가보고 싶은 곳' : kindName
   const [file, setFile] = useState<File>()
   const [busy, setBusy] = useState(false)
   const [sure, setSure] = useState(false)
@@ -101,7 +114,7 @@ export function EntrySheet({ edit, onClose }: { edit: Editing; onClose: () => vo
       catch (e) { console.error(e); setBusy(false); return setErr('사진을 올리지 못했어요. 다른 사진을 고르거나 다시 시도해 주세요.') }
     }
     const kept = { ...(edit.item?.data ?? {}), ...edit.preset } as Draft
-    for (const f of fields) delete kept[f.key]
+    for (const f of all) delete kept[f.key]
     const ok = await save(edit.kind, { ...kept, ...out } as unknown as DataMap[FormKind], edit.item?.id)
     setBusy(false)
     if (ok) onClose()

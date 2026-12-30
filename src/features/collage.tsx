@@ -2,29 +2,28 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useStore } from '../store'
 import { useName } from '../ui'
 
-/** 누를 때마다 차례로 나오는 반응: 서로 바라보기, 폴짝 뛰기, 깜짝 놀라기 */
-const POSES = ['love', 'jump', 'wow'] as const
+/** 누를 때마다 차례로 나오는 반응: 서로 바라보며 기대기, 신나서 뛰기, 깜짝 놀라기. 저마다 다른 조각이 흩날린다. */
+const POSES = [['love', ['heart']], ['jump', ['scrap-1', 'scrap-2', 'scrap-3', 'star']], ['wow', ['star', 'star', 'heart']]] as const
 type Scrap = { id: number; kind: string; x: number; y: number; dx: number; dy: number; turn: number; wait: number }
-const Face = () => <><i className="eye l"><b /></i><i className="eye r"><b /></i><i className="cheek l" /><i className="cheek r" /><i className="mouth" /></>
 
-/** 홈 맨 위에서 두 사람 대신 놀고 있는 종이 친구들. 그림은 scripts/collage.mjs로 만든다. */
-export default function Friends() {
-  const [pose, setPose] = useState<(typeof POSES)[number]>()
+/** 홈 맨 위의 종이 인형 두 사람. 그림은 scripts/collage.mjs로 만들고, 표정은 faces.webp에서 골라 얼굴에 겹친다. */
+export default function Dolls() {
+  const [pose, setPose] = useState<(typeof POSES)[number][0]>()
   const [scraps, setScraps] = useState<Scrap[]>([])
   const n = useRef(0), id = useRef(0), timer = useRef(0)
   useEffect(() => () => clearTimeout(timer.current), [])
   function poke() {
-    const next = POSES[n.current++ % POSES.length]
+    const [next, kinds] = POSES[n.current++ % POSES.length]
     setPose(next)
-    setScraps(Array.from({ length: next === 'wow' ? 6 : 12 }, (_, i) => ({
-      id: id.current++, kind: next === 'jump' ? `scrap-${i % 3 + 1}` : 'heart', x: 34 + Math.random() * 34, y: 18 + Math.random() * 14,
-      dx: (Math.random() - .5) * 220, dy: next === 'jump' ? 60 + Math.random() * 120 : -50 - Math.random() * 90, turn: (Math.random() - .5) * 260, wait: Math.random() * .35,
+    setScraps(Array.from({ length: 16 }, (_, i) => ({ // 머리 위로 솟았다가 떨어진다
+      id: id.current++, kind: kinds[i % kinds.length], x: 22 + Math.random() * 56, y: 6 + Math.random() * 10,
+      dx: (Math.random() - .5) * 170, dy: 120 + Math.random() * 130, turn: (Math.random() - .5) * 300, wait: Math.random() * .5,
     })))
-    clearTimeout(timer.current); timer.current = window.setTimeout(() => { setPose(undefined); setScraps([]) }, 2000)
+    clearTimeout(timer.current); timer.current = window.setTimeout(() => { setPose(undefined); setScraps([]) }, 2400)
   }
-  return <><div className="friends" data-pose={pose} aria-hidden="true"><div className="cat"><Face /></div><div className="bear"><Face /></div><i className="rays" /><i className="love" />
+  return <><div className="friends" data-pose={pose} aria-hidden="true"><div className="doll him"><i className="face" /></div><div className="doll her"><i className="face" /></div><i className="rays" /><i className="love" />
     {scraps.map(s => <i key={s.id} className={`scrap ${s.kind}`} style={{ left: `${s.x}%`, top: `${s.y}%`, '--dx': `${s.dx}px`, '--dy': `${s.dy}px`, '--turn': `${s.turn}deg`, animationDelay: `${s.wait}s` } as CSSProperties} />)}</div>
-    <button className="poke" aria-label="종이 친구들 톡 건드리기" onClick={poke} /></>
+    <button className="poke" aria-label="종이 인형 톡 건드리기" onClick={poke} /></>
 }
 
 /** 맨 아래 크라프트지. 두 사람 이름을 도장처럼 찍는다. */

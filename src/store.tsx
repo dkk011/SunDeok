@@ -105,9 +105,16 @@ export function StoreProvider({ backend, me, setMe, local, signOut, children }: 
     if (!ready) return
     const root = document.documentElement, css = getComputedStyle(root)
     root.dataset.theme = value.settings.theme
-    const bar = (css.getPropertyValue('--bar') || css.getPropertyValue('--bg')).trim()
-    document.querySelector('meta[name=theme-color]')?.setAttribute('content', bar)
-    try { localStorage.setItem('sundeok-theme', `${value.settings.theme} ${bar}`) } catch { /* 저장이 막힌 브라우저에서는 기본 로딩 화면이 나온다 */ }
+    const paint = () => {
+      const bar = (css.getPropertyValue('--bar') || css.getPropertyValue('--bg')).trim()
+      if (!bar) return false // 스타일 파일이 아직 안 왔다
+      document.querySelector('meta[name=theme-color]')?.setAttribute('content', bar)
+      try { localStorage.setItem('sundeok-theme', `${value.settings.theme} ${bar}`) } catch { /* 저장이 막힌 브라우저에서는 기본 로딩 화면이 나온다 */ }
+      return true
+    }
+    if (paint()) return
+    addEventListener('load', paint)
+    return () => removeEventListener('load', paint)
   }, [ready, value.settings.theme])
 
   return <Ctx.Provider value={value}>

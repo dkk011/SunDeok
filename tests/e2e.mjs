@@ -46,6 +46,11 @@ for (const [name, engine, opts] of phones) {
   await p.locator('.korea path', { hasText: '제주' }).click(); assert.equal(await p.locator('.regions [aria-pressed=true]').innerText(), '제주'); await p.locator('.korea path', { hasText: '제주' }).click()
   await p.getByRole('button', { name: '서울', exact: true }).first().click(); await shot('seoul')
   await (await add('/world', '다녀온 곳', { region: 'world:JP', title: '교토' }))(); await shot('world')
+  // 가보고 싶은 곳은 날짜 없이 따로 모으고, 다녀왔어요를 누르면 다녀온 곳으로 옮겨 간다.
+  await visit('/map/wish'); await p.getByRole('button', { name: '가보고 싶은 곳 추가' }).first().click(); await p.getByRole('heading', { name: '가보고 싶은 곳 남기기' }).waitFor(); assert.equal(await p.locator('#f-date').count(), 0)
+  await p.locator('#f-region').selectOption('kr:제주'); await p.fill('#f-title', '우도'); await p.getByRole('button', { name: '저장', exact: true }).click(); await p.locator('.sheet').waitFor({ state: 'detached' }); assert.equal(await p.locator('.korea [data-on]').count(), 1); await shot('wish')
+  const went = () => p.locator('.lead').innerText(); await visit('/map'); const beenBefore = await went(); assert.equal(await p.getByText('우도').count(), 0)
+  await visit('/map/wish'); await p.getByText('우도').click(); await p.getByRole('button', { name: '다녀왔어요', exact: true }).click(); await p.locator('.sheet').waitFor({ state: 'detached' }); assert.equal(await p.locator('.korea [data-on]').count(), 0); await visit('/map'); await p.getByText('우도').waitFor(); assert.notEqual(await went(), beenBefore)
   await (await add('/money', '지출', { amount: '32000', title: '저녁' }))()
   await (await add('/money', '지출', { amount: '9000', title: '커피', chip: '카페' }))(); await shot('money')
   assert.match(await p.locator('.ledger strong').innerText(), /41,000원/)
@@ -55,6 +60,10 @@ for (const [name, engine, opts] of phones) {
   await (await add('/habit', '습관', { title: '물 마시기' }))(); // 습관은 했어요, 못 했어요, 빈칸 순서로 바뀐다. 오늘은 해낸 것으로, 어제는 못 한 것으로 남긴다.
   const mark = async (at, times) => { const c = p.locator('.check.a:not(:disabled)').nth(at); for (const want of ['했어요', '못 했어요', '아직', '했어요'].slice(0, times)) { await c.click(); assert.ok((await c.getAttribute('aria-label')).endsWith(`, ${want}`)) } }
   await mark(6, 4); await mark(5, 2); assert.equal(await p.locator('.check[data-failed]').count(), 1); await shot('habit')
+  // 순서를 바꾸면 습관 화면과 홈에 함께 적용되고 다시 열어도 남는다.
+  await (await add('/habit', '습관', { title: '스트레칭' }))(); const topHabit = () => p.locator('.habit b').first().innerText(); assert.equal(await topHabit(), '물 마시기')
+  await p.getByRole('button', { name: '순서 바꾸기' }).click(); await p.getByRole('button', { name: '스트레칭 위로' }).click(); await shot('habit-order'); await p.getByRole('button', { name: '닫기' }).click(); assert.equal(await topHabit(), '스트레칭')
+  await p.reload(); await p.locator('.habit').first().waitFor(); assert.equal(await topHabit(), '스트레칭')
   await (await add('/anniv', '기념일', { title: '생일', date: '1999-03-05' }))()
   // 100일 단위와 주년은 등록하지 않아도 채워진다. 만난 날은 2026-06-20이다.
   for (const name of ['100일', '1주년', '생일']) await p.locator('.row b', { hasText: new RegExp(`^${name}$`) }).waitFor()
@@ -97,7 +106,7 @@ for (const [name, engine, opts] of phones) {
   await visit('/'); await p.getByRole('link', { name: '소식', exact: true }).waitFor()
   await visit('/settings/theme'); await shot('theme')
   for (const [n, f] of [['풀밭', 'meadow'], ['맑은 날', 'sea'], ['복숭아', 'plum'], ['흰 종이', 'paper'], ['색종이', 'collage'], ['레트로 웹', 'retro']]) { await visit('/settings/theme'); await p.getByRole('button', { name: n, exact: true }).click(); await visit('/'); assert.equal(await p.evaluate(() => getComputedStyle(document.body).fontFamily.includes('Galmuri')), f === 'retro'); await shot(`mood-${f}`); if (f === 'retro') await p.locator('.duckboat').waitFor(); else assert.equal(await p.locator('.duckboat').count(), 0)
-    if (f === 'collage') { await p.getByRole('button', { name: '종이 친구들 톡 건드리기' }).click(); await p.locator('.friends[data-pose=love] .scrap').first().waitFor(); await shot('friends'); await p.locator('.friends:not([data-pose])').waitFor() } }
+    if (f === 'collage') { await p.getByRole('button', { name: '종이 인형 톡 건드리기' }).click(); await p.locator('.friends[data-pose=love] .scrap').first().waitFor(); await shot('friends'); await p.locator('.friends:not([data-pose])').waitFor() } }
   // 레트로 웹 홈의 오리배는 누를 때마다 다른 반응을 보이고 잠시 뒤 잠잠해진다.
   const duck = p.getByRole('button', { name: '오리배 톡 건드리기' }), bubble = p.locator('.say'); await duck.click(); await bubble.waitFor(); const first = await bubble.innerText(); await duck.click(); await p.waitForTimeout(150); assert.notEqual(await bubble.innerText(), first); await shot('duck'); await bubble.waitFor({ state: 'detached' })
   await p.getByRole('button', { name: '노을 그림 톡 건드리기' }).click(); await shot('sunset')
@@ -112,6 +121,11 @@ for (const [name, engine, opts] of phones) {
     await visit(route); await p.locator(target).first().click(); await sheet.getByText(/에 남겼어요/).waitFor(); assert.equal(await sheet.locator('form').count(), 0, route); assert.equal(await edit.count(), 0, `${route}: 남의 글에 수정 버튼`); await p.getByRole('button', { name: '닫기' }).click(); await sheet.waitFor({ state: 'detached' })
   }
   await visit('/settings/us'); await p.getByRole('button', { name: '하루', exact: true }).click(); await visit('/album'); await p.locator('.album button').first().click(); await sheet.locator('img.photo').waitFor(); await edit.waitFor(); await shot('view-photo')
+  // 사진을 누르면 사진만 크게 보이고, 사진을 누르면 그대로, 바깥을 누르면 읽기 화면으로 돌아온다.
+  const light = p.locator('.lightbox'), scale = () => light.locator('.zoomed').evaluate(e => new DOMMatrix(getComputedStyle(e).transform).a)
+  await p.getByRole('button', { name: '사진 크게 보기' }).click(); await light.locator('img').waitFor(); await p.waitForTimeout(300); const area = await light.locator('.zoomed').boundingBox(); assert.ok(area.width >= opts.viewport.width - 1, '사진이 화면 너비를 채우지 않음'); await shot('lightbox')
+  const mid = [area.x + area.width / 2, area.y + area.height / 2]; await p.mouse.click(...mid); await p.waitForTimeout(400); assert.equal(await light.count(), 1); await p.mouse.dblclick(...mid); await p.waitForTimeout(350); assert.equal(await scale(), 2.5); await p.mouse.dblclick(...mid); await p.waitForTimeout(350); assert.equal(await scale(), 1)
+  await p.mouse.click(40, area.y - 60); await light.waitFor({ state: 'detached' }); assert.equal(await edit.count(), 1)
   await visit('/diary'); await p.getByText('첫눈 온 날').click(); await sheet.getByText('우산 하나로').waitFor(); await shot('view-diary'); await edit.click(); await p.getByRole('heading', { name: '일기 고치기' }).waitFor(); await p.getByRole('button', { name: '삭제', exact: true }).click(); await p.getByRole('button', { name: /한 번 더/ }).click(); await p.locator('.entry').waitFor({ state: 'detached' })
   assert.deepEqual(errors, [], `${name} 콘솔 오류`)
   console.log(`${name}: 통과`); await b.close()

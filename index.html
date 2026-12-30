@@ -14,7 +14,7 @@
     <title>SunDeok</title>
     <script>
       // 지난번에 쓰던 테마를 첫 화면부터 입힌다. 값은 store.tsx가 "테마 색" 모양으로 적어 둔다.
-      try { const [theme, bar] = (localStorage.getItem('sundeok-theme') || '').split(' '); if (theme) { document.documentElement.dataset.theme = theme; document.querySelector('meta[name=theme-color]').content = bar } } catch {}
+      try { const [theme, bar] = (localStorage.getItem('sundeok-theme') || '').split(' '); if (theme) document.documentElement.dataset.theme = theme; if (bar) document.querySelector('meta[name=theme-color]').content = bar } catch {}
     </script>
   </head>
   <body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body>

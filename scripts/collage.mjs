@@ -77,6 +77,20 @@ function sheet(w, h) {
       }
       return api
     },
+    /** 점들을 부드럽게 잇는 크레용 선 */
+    curve(pts, r, color = '#2E2E33', seed = 3) {
+      const c = rgb(color), P = []
+      for (let i = 0; i < pts.length - 1; i++) { const [p0, p1, p2, p3] = [pts[i - 1] ?? pts[i], pts[i], pts[i + 1], pts[i + 2] ?? pts[i + 1]]; for (let t = 0; t < 1; t += .1) P.push([0, 1].map(k => .5 * (2 * p1[k] + (p2[k] - p0[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t * t + (3 * p1[k] - p0[k] - 3 * p2[k] + p3[k]) * t ** 3))) }
+      P.push(pts.at(-1))
+      const xs = P.map(q => q[0]), ys = P.map(q => q[1])
+      for (let y = Math.max(0, Math.floor(Math.min(...ys) - r - 2)); y < Math.min(h, Math.max(...ys) + r + 2); y++) for (let x = Math.max(0, Math.floor(Math.min(...xs) - r - 2)); x < Math.min(w, Math.max(...xs) + r + 2); x++) {
+        let m = 1e9
+        for (let i = 0; i < P.length - 1; i++) { const [ax, ay] = P[i], [bx, by] = P[i + 1], t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 || 1))); m = Math.min(m, Math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay))) }
+        const d = r - m + .9 * (noise(x / 3, y / 3, seed) - .5)
+        if (d > 0) blend((y * w + x) * 4, c, Math.min(1, d) * .95)
+      }
+      return api
+    },
     raw() { const b = Buffer.alloc(w * h * 4); for (let i = 0; i < px.length; i += 4) { for (let k = 0; k < 3; k++) b[i + k] = Math.max(0, Math.min(255, px[i + k])); b[i + 3] = Math.round(Math.min(1, px[i + 3]) * 255) } return sharp(b, { raw: { width: w, height: h, channels: 4 } }) },
     save: (name, quality = 74) => api.raw().webp({ quality, alphaQuality: 90, effort: 6 }).toFile(`${out}/${name}.webp`),
   }
@@ -129,25 +143,102 @@ for (const [name, color, up] of [['edge-top', '#F6F2EA', false], ['edge-bar', '#
   s.stick(hill(690, 34, .006, 1), '#D9C7A6', { seed: 7, rough: 9, rim: 8, lift: 16 })
   await s.save('back', 70)
 }
-/** 종이 친구: 둥근 몸을 두 겹으로 찢어 붙인다. */
-async function friend(name, w, tall, h, color, shade, light, body, extra) { // tall: 홈 카드 뒤에서 끝나는 전체 키, h: 얼굴 비율의 기준
-  const s = sheet(w, tall); s.stick(body, color, { seed: name.length + 21, rough: 8, rim: 8, lift: 14, crease: 1 })
-  s.stick((x, y) => y - h * .56 - 26 * Math.sin(x * .013 + 1), shade, { seed: name.length + 33, rough: 8, rim: 6, lift: 8, dark: .2, on: true })
-  s.stick((x, y) => h * .2 - y + x * .16, light, { seed: name.length + 41, rough: 8, rim: 6, lift: 7, dark: .18, on: true })
-  extra?.(s); await s.save(name, 72)
+/* 종이 인형 두 사람. 몸과 머리는 한 장, 표정은 따로 그려 얼굴 위에 겹친다. */
+const SKIN = '#F6D3B8', SHADE = '#E9B799', PW = 520, PH = 940
+const flat = (seed, more) => ({ seed, rough: 1.6, rim: 0, lift: 0, crease: .3, ...more })
+/** 뿌리(x0,y0)에서 끝(x1,y1)으로 휘어지며 모이는 앞머리 한 가닥 */
+const tuft = (x0, y0, x1, y1, w, bend) => (x, y) => { let m = -99; for (let i = 0; i <= 14; i++) { const t = i / 14, cx = x0 + (x1 - x0) * t + bend * Math.sin(t * Math.PI), cy = y0 + (y1 - y0) * t; m = Math.max(m, w * (1 - t ** 2.4 * .82) - Math.hypot(x - cx, y - cy)) } return m }
+/** 점들을 부드럽게 이어 오린 모양 */
+const blob = (...p) => poly(...p.flatMap((_, i) => { const [a, b, c, d] = [-1, 0, 1, 2].map(k => p[mod(i + k, p.length)]); return [0, .2, .4, .6, .8].map(t => [0, 1].map(k => .5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t ** 3))) }))
+/** 어깨부터 밑단까지 한 선으로 이어지는 윗옷. 오른쪽 절반의 점만 받아 양쪽으로 오린다. */
+const top = (...half) => blob(...half.map(([x, y]) => [260 + x, y]), ...half.toReversed().map(([x, y]) => [260 - x, y]))
+{ // 왼쪽: 까만 머리, 갸름하고 턱이 살짝 긴 얼굴
+  const s = sheet(PW, PH), HAIR = '#26262C'
+  s.stick(top([40, 494], [92, 504], [150, 522], [196, 552], [220, 600], [227, 670], [228, 770], [228, 870], [228, 960], [226, 966]), '#33343C', { seed: 201, rough: 5, rim: 5, lift: 12 })
+  s.stick(ball(260, 202, 130, 130), HAIR, { seed: 202, rough: 2, rim: 3, lift: 9 })
+  for (const [i, d] of [-1, 1].entries()) s.curve([[260 + d * 158, 640], [260 + d * 164, 720], [260 + d * 162, 860]], 2.6, '#4A4B56', 220 + i) // 팔과 몸통을 나누는 주름
+  s.stick(ball(260, 505, 78, 32), '#F8F3E8', { seed: 203, rough: 2, rim: 2, lift: 4 })
+  s.stick(any(box(214, 420, 92, 74), ball(260, 494, 60, 18)), SHADE, { seed: 204, rough: 2, rim: 0, lift: 3 })
+  s.stick(any(ball(140, 304, 21, 33), ball(380, 304, 21, 33)), SHADE, { seed: 205, rough: 2, rim: 2, lift: 4 })
+  s.stick(any(ball(260, 262, 116, 128), ball(260, 410, 49, 51), poly([144, 262], [376, 262], [368, 334], [350, 384], [318, 428], [290, 453], [230, 453], [202, 428], [170, 384], [152, 334])), SKIN, { seed: 206, rough: 2.2, rim: 3, lift: 7 })
+  // 머리는 두상에 붙여 한 장으로 오린다. 앞머리는 이마를 덮고 구레나룻은 얼굴선을 따라 귀 앞까지 내려온다.
+  const burn = d => poly(...[[141, 196], [92, 190], [95, 262], [106, 304], [113, 310], [122, 284], [131, 258], [137, 236]].map(([x, y]) => [260 + d * x, y]))
+  s.stick(any(both(ball(260, 203, 141, 143), (x, y) => 240 - y), burn(-1), burn(1), tuft(166, 200, 155, 262, 29, -4), tuft(200, 200, 185, 270, 30, -6), tuft(236, 200, 220, 274, 30, -8), tuft(272, 200, 257, 274, 30, -8), tuft(308, 200, 294, 270, 30, -6), tuft(341, 200, 331, 264, 29, -4), tuft(357, 200, 359, 250, 25, 0)), HAIR, { seed: 207, rough: 1.8, rim: 2.6, lift: 6 })
+  for (const [i, c] of [[[216, 82], [174, 126], [154, 204]], [[256, 74], [214, 134], [198, 222]], [[298, 78], [260, 138], [243, 226]], [[338, 94], [306, 150], [292, 222]], [[370, 126], [350, 172], [338, 218]]].entries()) s.curve(c, 2.8, '#4B4C57', 210 + i)
+  await s.save('him', 74)
 }
-await friend('cat', 560, 930, 760, '#5F9E8C', '#528F7E', '#74B09E', any(ball(280, 310, 226, 214), poly([58, 310], [502, 310], [548, 1160], [12, 1160]), poly([72, 250], [92, 34], [250, 140]), poly([488, 250], [468, 34], [310, 140])), s => {
-  s.stick(poly([106, 186], [116, 86], [188, 134]), '#F0B7A4', { seed: 61, rough: 4, rim: 3, lift: 4, dark: .2 }).stick(poly([454, 186], [444, 86], [372, 134]), '#F0B7A4', { seed: 62, rough: 4, rim: 3, lift: 4, dark: .2 })
-  for (const [x, a] of [[70, -1], [490, 1]]) s.crayon(x, 392, x + a * 52, 380, 4).crayon(x, 414, x + a * 50, 422, 4)
-})
-await friend('bear', 460, 840, 660, '#E28467', '#D67558', '#EB9579', any(ball(230, 250, 186, 196), poly([46, 260], [414, 260], [452, 1040], [8, 1040]), ball(110, 92, 52, 60), ball(350, 92, 52, 60)), s => {
-  s.stick(ball(110, 100, 26, 32), '#F4B9A0', { seed: 71, rough: 3, rim: 2, lift: 4, dark: .2 }).stick(ball(350, 100, 26, 32), '#F4B9A0', { seed: 72, rough: 3, rim: 2, lift: 4, dark: .2 })
-})
-await sheet(70, 56).stick(ball(35, 27, 26, 20), '#F0A493', { seed: 86, rough: 3, rim: 0, lift: 0 }).save('cheek', 80)
-/* 얼굴 조각과 흩날리는 조각 */
-await sheet(150, 160).stick(ball(75, 78, 62, 68), '#F4EDE0', { seed: 80, rough: 4, rim: 3, lift: 8 }).save('eye', 82)
-await sheet(80, 84).stick(ball(40, 41, 31, 34), '#2E2E33', { seed: 81, rough: 3, rim: 0, lift: 0 }).stick(ball(50, 29, 7), '#F4EDE0', { seed: 82, rough: 1, rim: 0, lift: 0 }).save('pupil', 82)
-await sheet(150, 100).stick(both(ball(75, 14, 62, 74), (x, y) => y - 14 - x * .02), '#2E2E33', { seed: 83, rough: 3, rim: 0, lift: 0 }).stick(both(ball(75, 14, 58, 70), ball(80, 88, 36, 28)), '#E2705F', { seed: 84, rough: 2, rim: 0, lift: 0 }).save('mouth', 82)
+{ // 오른쪽: 짙은 갈색 긴 머리에 앞머리, 동그란 얼굴
+  const s = sheet(PW, PH), HAIR = '#573D32', DARK = '#3F2B23'
+  // 목 뒤로 보이는 머리
+  s.stick(blob([260, 130], [380, 200], [400, 360], [390, 470], [340, 510], [180, 510], [130, 470], [120, 360], [140, 200]), DARK, { seed: 301, rough: 2, rim: 0, lift: 0 })
+  // 옷, 목둘레, 목 순서로 붙인다. 목이 목둘레 안에 꽉 차서 몸과 옷 사이가 뜨지 않는다.
+  s.stick(top([40, 486], [78, 496], [114, 516], [140, 550], [152, 606], [155, 680], [156, 780], [156, 870], [156, 960], [154, 966]), '#E28467', { seed: 302, rough: 3, rim: 3, lift: 8 })
+  s.stick(ball(260, 482, 68, 30), '#CF6C52', { seed: 303, rough: 1.4, rim: 0, lift: 3, dark: .2 })
+  s.stick(any(box(222, 400, 76, 72), ball(260, 472, 52, 19)), SHADE, { seed: 305, rough: 1.4, rim: 0, lift: 2, dark: .2 })
+  s.stick(ball(260, 306, 142, 136), SKIN, { seed: 304, rough: 2.2, rim: 0, lift: 6 })
+  // 머리 전체를 한 장으로 오린다: 바깥 윤곽에서 얼굴과 목 자리를 도려내고, 앞머리에 길고 뾰족한 틈 두 개를 낸다.
+  // 정수리에서 얼굴 중간까지는 곧게 내려오고, 거기서부터 가슴 길이 끝까지 S자로 굽이친다. 아래로 갈수록 컬이 커진다.
+  const outline = blob([262, 76], [334, 94], [392, 144], [424, 218], [432, 290], [430, 340], [391, 366], [340, 350], [180, 350], [129, 366], [90, 340], [88, 290], [98, 218], [130, 144], [188, 94])
+  // 컬 한 가닥. d: 왼쪽 -1 오른쪽 1, flick: 끝이 말리는 방향과 크기
+  const swing = (d, cx, end, flick, y) => { const k = Math.max(0, Math.min(1, (y - 316) / 190)), t = Math.max(0, (y - end + 60) / 60); return 260 + d * (cx + (7 + 17 * k) * Math.min(1, Math.max(0, y - 316) / 30) * Math.sin((y - 316) / 25) + flick * t * t) }
+  const curl = (d, cx, half, end, flick) => (x, y) => { const t = Math.max(0, Math.min(1, (y - end + 70) / 70)); return Math.min(half * (1 - t ** 1.7 * .94) - Math.abs(x - swing(d, cx, end, flick, y)), y - 300, end - y) }
+  const CURLS = [[152, 22, 632, 17], [130, 24, 652, 4], [109, 20, 634, -18]], tails = [-1, 1].flatMap(d => CURLS.map(([cx, half, end, flick]) => curl(d, cx, half, end + d * 3, flick)))
+  const face = blob([140, 336], [146, 304], [168, 282], [206, 272], [260, 269], [314, 272], [352, 282], [374, 304], [380, 336], [374, 376], [356, 408], [334, 430], [344, 456], [340, 500], [260, 520], [180, 500], [176, 456], [188, 432], [166, 408], [146, 376])
+  const gap = (x, w, top, lean) => blob([x - w, 290], [x - w * .8 + lean * .3, 252], [x - w * .3 + lean * .8, 206], [x + lean, top], [x + w * .5 + lean * .8, 206], [x + w * .9 + lean * .3, 252], [x + w, 290])
+  s.stick(cut(cut(cut(any(outline, ...tails), face), gap(288, 12, 174, 5)), gap(334, 9, 180, -9)), HAIR, { seed: 306, rough: 1.5, rim: 2.4, lift: 7 })
+  // 정수리에서 끝까지 흐르는 머릿결
+  for (const [i, [col, ...c]] of [
+    ['#7B5B4B', [236, 92], [190, 140], [168, 200], [160, 262]], ['#7B5B4B', [250, 90], [222, 150], [212, 210], [210, 258]], ['#7B5B4B', [264, 90], [256, 150], [254, 210], [254, 256]], ['#7B5B4B', [280, 92], [306, 140], [314, 200], [312, 254]], ['#7B5B4B', [292, 94], [340, 144], [358, 204], [364, 266]],
+    ...[-1, 1].flatMap(d => [['#7B5B4B', 154, 632, 17, [54, 98], [118, 156], [148, 240]], ['#3F2B23', 138, 650, 4, [70, 112], [122, 190], [136, 260]], ['#7B5B4B', 118, 640, -14, [112, 440]]].map(([col, cx, end, flick, ...top]) =>
+      [col, ...top.map(([x, y]) => [260 + d * x, y]), ...Array.from({ length: 16 }, (_, n) => { const from = top.length > 1 ? 316 : 456, y = from + n * (end - 12 - from) / 15; return [swing(d, cx, end, flick, y), y] })])),
+  ].entries()) s.curve(c, 2.2, col, 350 + i)
+  await s.save('her', 74)
+}
+{ // 표정표: 가로로 평소, 눈 감기, 사랑, 신남, 놀람. 윗줄은 왼쪽 사람, 아랫줄은 오른쪽 사람
+  const FW = 280, FH = 250, K = '#2B2A30', parts = [], moods = ['idle', 'blink', 'love', 'jump', 'wow']
+  const dot = (s, x, y, rx, ry, seed) => s.stick(ball(x, y, rx, ry), K, flat(seed)).stick(ball(x + rx * .3, y - ry * .4, rx * .32, ry * .28), '#FBF8F1', flat(seed + 1, { rough: .5 }))
+  const smile = (s, x, y, w, seed) => s.curve([[x - w / 2, y], [x, y + w * .26], [x + w / 2, y]], 3.4, K, seed)
+  const blush = (s, x, y, seed, big = 1) => s.stick(ball(x, y, 21 * big, 11 * big), '#F2A08F', flat(seed, { rough: 2.4 }))
+  for (const [col, m] of moods.entries()) {
+    { // 왼쪽 사람: 가는 동그란 안경. 입의 너비(N)는 언제나 코와 같다.
+      const s = sheet(FW, FH), L = 88, R = 192, E = 96, N = 40, cx = 140
+      if (m === 'love') { blush(s, L - 22, E + 58, 401); blush(s, R + 22, E + 58, 402) }
+      if (m === 'wow') { s.curve([[L - 26, E - 62], [L, E - 72], [L + 26, E - 64]], 4, K, 403).curve([[R - 26, E - 64], [R, E - 72], [R + 26, E - 62]], 4, K, 404) }
+      if (m === 'idle') { dot(s, L + 4, E, 11, 15, 405); dot(s, R + 4, E, 11, 15, 407) }
+      if (m === 'blink') s.curve([[L - 16, E + 2], [L, E + 7], [L + 16, E + 2]], 4, K, 409).curve([[R - 16, E + 2], [R, E + 7], [R + 16, E + 2]], 4, K, 410)
+      if (m === 'love' || m === 'jump') s.curve([[L - 18, E + 7], [L, E - 9], [L + 18, E + 7]], 4.6, K, 411).curve([[R - 18, E + 7], [R, E - 9], [R + 18, E + 7]], 4.6, K, 412)
+      if (m === 'wow') { dot(s, L, E, 16, 20, 413); dot(s, R, E, 16, 20, 415) }
+      const ring = x => Array.from({ length: 25 }, (_, i) => [x + 42 * Math.cos(i / 24 * 6.283), E + 4 + 40 * Math.sin(i / 24 * 6.283)])
+      s.curve(ring(L), 2.5, '#A9793F', 417).curve(ring(R), 2.5, '#A9793F', 418).curve([[L + 41, E - 2], [cx, E - 9], [R - 41, E - 2]], 2.5, '#A9793F', 419).curve([[L - 42, E], [L - 66, E - 6]], 2.5, '#A9793F', 420).curve([[R + 42, E], [R + 66, E - 6]], 2.5, '#A9793F', 421)
+      s.stick(any(ball(cx, 146, N / 2, 13), poly([cx - 9, 108], [cx + 9, 108], [cx + 15, 146], [cx - 15, 146])), SHADE, flat(422))
+      if (m === 'jump') s.stick(both(ball(cx, 180, N / 2, 26), (x, y) => y - 180), K, flat(423, { rough: 1 })).stick(both(ball(cx, 180, N / 2 - 4, 22), (x, y) => y - 181, (x, y) => 188 - y), '#FBF8F1', flat(424, { rough: .5 }))
+      else if (m === 'wow') s.stick(ball(cx, 194, N / 2, 17), K, flat(425, { rough: 1 }))
+      else smile(s, cx, 184, N, 426)
+      parts.push({ input: await s.raw().png().toBuffer(), left: col * FW, top: 0 })
+    }
+    { // 오른쪽 사람: 평소에 반쯤 감은 눈으로 옆을 보며 한쪽 입꼬리만 올린다.
+      const s = sheet(FW, FH), L = 78, R = 202, E = 104, cx = 140
+      blush(s, L - 18, E + 50, 501, m === 'love' ? 1.25 : 1); blush(s, R + 18, E + 50, 502, m === 'love' ? 1.25 : 1)
+      const sly = (x, seed) => { const lid = (px, py) => py - (E - 7); s.stick(both(ball(x, E, 28, 21), lid), '#FBF8F1', flat(seed, { rough: 1 })).stick(both(ball(x - 11, E + 2, 13, 17), lid), '#3A2A22', flat(seed + 1, { rough: .8 })).stick(ball(x - 7, E, 3.6), '#FBF8F1', flat(seed + 2, { rough: .3 })).curve([[x - 31, E - 6], [x, E - 9], [x + 31, E - 5]], 4.6, K, seed + 3) }
+      const arch = (x, seed) => s.curve([[x - 23, E + 7], [x, E - 11], [x + 23, E + 7]], 4.8, K, seed)
+      if (m === 'idle') { sly(L, 503); sly(R, 508) }
+      if (m === 'blink') s.curve([[L - 28, E], [L, E + 8], [L + 28, E]], 4.6, K, 513).curve([[R - 28, E], [R, E + 8], [R + 28, E]], 4.6, K, 514)
+      if (m === 'love') { sly(L, 515); s.curve([[R - 26, E + 2], [R, E - 6], [R + 26, E + 4]], 4.8, K, 520).curve([[R + 20, E], [R + 33, E - 7]], 3.4, K, 521) }
+      if (m === 'jump') { arch(L, 522); arch(R, 523) }
+      if (m === 'wow') { for (const [i, x] of [L, R].entries()) { s.stick(ball(x, E - 2, 27, 29), '#FBF8F1', flat(524 + i * 4, { rough: 1 })); dot(s, x, E, 16, 19, 525 + i * 4) } }
+      s.stick(ball(cx, 142, 13, 8), SHADE, flat(532))
+      if (m === 'idle' || m === 'blink') s.curve([[cx - 32, 178], [cx - 6, 186], [cx + 22, 178], [cx + 42, 160]], 4.4, '#A8433F', 533).curve([[cx + 38, 154], [cx + 50, 164]], 3, '#A8433F', 534)
+      if (m === 'love') s.stick(both(ball(cx + 4, 174, 38, 28), (x, y) => y - 172 + (x - cx) * .22), '#A8433F', flat(535, { rough: 1 })).stick(both(ball(cx + 4, 174, 33, 24), (x, y) => y - 175 + (x - cx) * .22, (x, y) => 184 - y - (x - cx) * .22), '#FBF8F1', flat(536, { rough: .5 }))
+      if (m === 'jump') s.stick(both(ball(cx, 168, 40, 42), (x, y) => y - 168), '#8E3532', flat(537, { rough: 1 })).stick(both(ball(cx, 168, 36, 38), ball(cx, 212, 24, 18)), '#E9897B', flat(538, { rough: 1 })).stick(both(ball(cx, 168, 35, 37), (x, y) => y - 169, (x, y) => 179 - y), '#FBF8F1', flat(539, { rough: .5 }))
+      if (m === 'wow') s.stick(ball(cx, 186, 15, 19), '#8E3532', flat(540, { rough: 1 }))
+      parts.push({ input: await s.raw().png().toBuffer(), left: col * FW, top: FH })
+    }
+  }
+  await sharp({ create: { width: FW * moods.length, height: FH * 2, channels: 4, background: '#0000' } }).composite(parts).webp({ quality: 82, alphaQuality: 92, effort: 6 }).toFile(`${out}/faces.webp`)
+}
+/* 흩날리는 조각 */
+const star = (cx, cy, r) => poly(...Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5 - Math.PI / 2, q = i % 2 ? r * .48 : r; return [cx + q * Math.cos(a), cy + q * Math.sin(a)] }))
+await sheet(72, 72).stick(star(36, 37, 31), '#F2BE4B', { seed: 97, rough: 2, rim: 3, lift: 4 }).save('star', 82)
 await sheet(120, 116).stick(heart(60, 54, 46), '#D9503F', { seed: 85, rough: 1.8, rim: 4, lift: 7 }).save('heart', 82)
 await sheet(200, 180).crayon(34, 122, 66, 40, 9).crayon(88, 136, 158, 72, 9).crayon(104, 164, 182, 146, 8).save('rays', 80)
 for (const [i, c] of ['#E5A93A', '#4C82BA', '#7FA08C'].entries()) await sheet(52, 52).stick(poly([8, 14 + i * 3], [30, 7], [45, 24], [34, 44], [12, 38]), c, { seed: 90 + i, rough: 4, rim: 3, lift: 3 }).save(`scrap-${i + 1}`, 80)

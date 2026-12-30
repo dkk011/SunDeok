@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { Check, ChevronLeft, ChevronRight, ExternalLink, Plus, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Check, ChevronLeft, ChevronRight, ExternalLink, Plus, X } from 'lucide-react'
 import { useStore } from '../store'
-import { Dot, Empty, HabitCheck, Page, Stars, safeLink, useName, type Editing } from '../ui'
+import { Dot, Empty, HabitCheck, Page, Sheet, Stars, safeLink, useHabits, useName, usePlaces, type Editing } from '../ui'
 import { Photo } from '../photos'
 import { addDays, dayCount, diffDays, milestones, moment, nextYearly, pretty, shiftMonth, today, WEEK, weekday } from '../dates'
 import { FORMS, type FormKind } from '../schema'
@@ -58,15 +58,25 @@ export function Food({ open }: P) {
 }
 
 export function Habit({ open }: P) {
-  const { list, me } = useStore(); const nameOf = useName(); const t = today()
-  const l = [...list('habit')].sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+  const { me } = useStore(); const nameOf = useName(); const t = today(); const l = useHabits(); const [sorting, setSorting] = useState(false)
   const week = Array.from({ length: 7 }, (_, i) => addDays(t, i - 6)); const other: Slot = me === 'a' ? 'b' : 'a'
   return <Page title="습관" action={<Add kind="habit" open={open} />}>
     {l.length > 0 && <p className="lead marks">누를 때마다 바뀌어요. <span><Check />했어요</span> <span><X />못 했어요</span> <span>빈칸</span></p>}
+    {l.length > 1 && <button className="link reorder" onClick={() => setSorting(true)}>순서 바꾸기</button>}
     {l.map(h => <section className="habit" key={h.id}><button className="grow" onClick={() => open({ kind: 'habit', item: h })}><b>{h.data.title}</b></button>
       <div className="days"><span />{week.map(d => <small key={d}>{d === t ? '오늘' : WEEK[weekday(d)]}</small>)}
         {[me, other].map(s => [<small key={s} className="nm">{nameOf(s)}</small>, ...week.map(d => <HabitCheck key={s + d} habit={h.id} date={d} who={s} label={`${nameOf(s)} ${pretty(d)} ${h.data.title}`} />)])}</div></section>)}
-    {!l.length && <Empty onAdd={() => open({ kind: 'habit' })} label="습관 만들기">매일 같이 해볼 것을 정해요.</Empty>}</Page>
+    {!l.length && <Empty onAdd={() => open({ kind: 'habit' })} label="습관 만들기">매일 같이 해볼 것을 정해요.</Empty>}
+    {sorting && <HabitOrder onClose={() => setSorting(false)} />}</Page>
+}
+
+function HabitOrder({ onClose }: { onClose: () => void }) {
+  const { settings, save } = useStore(); const l = useHabits()
+  const move = (i: number, by: number) => { const ids = l.map(h => h.id); [ids[i], ids[i + by]] = [ids[i + by], ids[i]]; void save('settings', { ...settings, habits: ids }, 'settings') }
+  return <Sheet title="습관 순서" onClose={onClose}><p className="hint">두 사람 화면에 똑같이 적용돼요.</p>
+    <ul className="order">{l.map((h, i) => <li key={h.id}><span className="grow">{h.data.title}</span>
+      <button className="icon" aria-label={`${h.data.title} 위로`} disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp /></button>
+      <button className="icon" aria-label={`${h.data.title} 아래로`} disabled={i === l.length - 1} onClick={() => move(i, 1)}><ArrowDown /></button></li>)}</ul></Sheet>
 }
 
 export function Money({ open }: P) {
@@ -106,7 +116,7 @@ export function Recap() {
   const { list, settings, pair } = useStore(); const nameOf = useName(); const [y, setY] = useState(Number(today().slice(0, 4)))
   const inY = (d?: string) => !!d?.startsWith(String(y))
   const dates = new Set<string>(); for (const e of list('event')) if (e.data.isDate) { const n = diffDays(e.data.date, e.data.end ?? e.data.date); for (let i = 0; i <= Math.min(n, 366); i++) { const d = addDays(e.data.date, i); if (inY(d) && d <= today()) dates.add(d) } }
-  const places = list('place').filter(i => inY(i.data.date)), diary = list('diary').filter(i => inY(i.data.date)), cul = list('culture').filter(i => inY(i.data.date)), photos = newest(list('photo').filter(i => inY(i.data.date)))
+  const places = usePlaces().been.filter(i => inY(i.data.date)), diary = list('diary').filter(i => inY(i.data.date)), cul = list('culture').filter(i => inY(i.data.date)), photos = newest(list('photo').filter(i => inY(i.data.date)))
   const regions = [...new Set(places.map(i => regionName(i.data.region)))]; const best = [...cul].sort((a, b) => b.data.rating - a.data.rating)[0]
   const stats: [string, number, string, string][] = [
     ['만난 날', dates.size, '일', '달력에 데이트로 표시한 날'],

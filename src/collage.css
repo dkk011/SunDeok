@@ -20,7 +20,7 @@ html[data-theme=collage]{
   .top::after,.bar::after{content:'';position:absolute;left:0;right:0;top:calc(100% - 8px);height:22px;background:url('./collage/edge-top.webp') 0 0/420px 22px;pointer-events:none}
   .top h1{font-size:21px}.top h1 i{width:20px;height:20px;border-radius:0;background:url('./collage/heart.webp?no-inline') center/contain no-repeat}
   .top .icon{background:none;border:0;margin-left:0}
-  .hero{margin:0;padding:0 18px 26px;border:0;border-radius:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--paper) 0 0/384px,#D9C7A6;background-blend-mode:multiply;min-height:max(486px,min(120vw,590px));display:flex;flex-direction:column;justify-content:flex-end}
+  .hero{margin:0;padding:0 18px 26px;border:0;border-radius:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--paper) 0 0/384px,#D9C7A6;background-blend-mode:multiply;min-height:max(518px,min(126vw,616px));display:flex;flex-direction:column;justify-content:flex-end}
   .hero[data-cover]{color:inherit;min-height:420px}.hero[data-cover] :is(small,.next span){color:var(--mute)}.hero[data-cover]::before{display:none}.hero[data-cover] .steps i{background:#2e2e3324}
   .hero .card{display:block;padding:16px 18px;--sheet:#FBF8F1}
   .decorate{right:auto;left:8px;top:14px;z-index:1}
@@ -42,24 +42,24 @@ html[data-theme=collage]{
   svg.lucide-check-check{background-position:0 100%}svg.lucide-wallet{background-position:33.333% 100%}svg.lucide-milestone{background-position:66.667% 100%}svg.lucide-notebook-pen{background-position:100% 100%}
   .index svg.lucide{width:44px;height:44px}.badge svg:is(.lucide-calendar-days,.lucide-book-open,.lucide-list-checks,.lucide-images,.lucide-map,.lucide-globe,.lucide-clapperboard,.lucide-utensils,.lucide-check-check,.lucide-wallet,.lucide-milestone,.lucide-notebook-pen){width:32px;height:32px}.quickadd svg.lucide{width:22px!important;height:22px!important}
 
-  /* 종이 친구들 */
+  /* 종이 인형 두 사람 */
   .friends{position:absolute;z-index:-1;left:50%;top:0;width:max(100%,440px);aspect-ratio:1;translate:-50%;background:url('./collage/back.webp') center/cover}
   .friends i,.friends div{position:absolute;background:center/contain no-repeat}
-  .cat{left:6%;top:14%;width:50%;aspect-ratio:560/930;background-image:url('./collage/cat.webp')!important;transform-origin:50% 70%;animation:sway 2.8s steps(4) infinite alternate}
-  .bear{left:52.5%;top:22%;width:41%;aspect-ratio:460/840;background-image:url('./collage/bear.webp')!important;transform-origin:50% 70%;animation:sway 2.3s -1s steps(4) infinite alternate-reverse}
-  .eye{width:19%;aspect-ratio:15/16;top:23.7%;background-image:url('./collage/eye.webp')!important;animation:blink 4.6s steps(1) infinite}.eye.l{left:24%}.eye.r{left:56%}.bear .eye{top:25.9%;animation-delay:-1.7s}
-  .eye b{position:absolute;left:24%;top:24%;width:52%;aspect-ratio:20/21;background:url('./collage/pupil.webp?no-inline') center/contain no-repeat;animation:look 7s steps(1) infinite}.bear .eye b{animation-delay:-3.2s}
-  .cheek{width:11%;aspect-ratio:70/56;top:36%;background-image:url('./collage/cheek.webp?no-inline')!important}.cheek.l{left:18%}.cheek.r{left:70%}.bear .cheek{top:38.5%}
-  .mouth{width:20%;aspect-ratio:3/2;left:40%;top:36%;background-image:url('./collage/mouth.webp?no-inline')!important;transform-origin:50% 10%}.bear .mouth{top:38.5%}
+  /* 표정표는 가로 다섯 칸(평소, 눈 감기, 사랑, 신남, 놀람), 세로 두 칸(왼쪽 사람, 오른쪽 사람) */
+  .doll{aspect-ratio:520/940;transform-origin:50% 64%;animation:sway 3s steps(5) infinite alternate}
+  .him{left:13%;top:8.5%;width:47%;background-image:url('./collage/him.webp')!important}.her{left:44%;top:18.5%;width:40%;background-image:url('./collage/her.webp')!important;animation-duration:2.5s;animation-delay:-1.1s;animation-direction:alternate-reverse}
+  .friends .face{left:23.08%;top:21.91%;width:53.85%;aspect-ratio:280/250;background:url('./collage/faces.webp') 0 0/500% 200%;animation:blink 4.4s steps(1) infinite}.friends .her .face{background-position-y:100%;animation-duration:5.3s;animation-delay:-2s}
   .rays{right:3%;top:10%;width:17%;aspect-ratio:10/9;background-image:url('./collage/rays.webp?no-inline')!important;animation:flick 1.1s steps(1) infinite}
-  .love{left:53%;top:12%;width:10%;aspect-ratio:1;background-image:url('./collage/heart.webp?no-inline')!important;animation:beat 1.4s steps(1) infinite}
-  .scrap{width:26px;height:26px;opacity:0;animation:fly 1.3s steps(9) both}.scrap.heart{width:32px;height:32px;background-image:url('./collage/heart.webp?no-inline')!important}
-  .scrap-1{background-image:url('./collage/scrap-1.webp?no-inline')!important}.scrap-2{background-image:url('./collage/scrap-2.webp?no-inline')!important}.scrap-3{background-image:url('./collage/scrap-3.webp?no-inline')!important}
+  .love{left:47%;top:9%;width:10%;aspect-ratio:1;background-image:url('./collage/heart.webp?no-inline')!important;animation:beat 1.4s steps(1) infinite}
+  .scrap{width:26px;height:26px;opacity:0;animation:fly 1.7s linear both}.scrap.heart{width:32px;height:32px;background-image:url('./collage/heart.webp?no-inline')!important}
+  .scrap.star{width:30px;height:30px;background-image:url('./collage/star.webp?no-inline')!important}.scrap-1{background-image:url('./collage/scrap-1.webp?no-inline')!important}.scrap-2{background-image:url('./collage/scrap-2.webp?no-inline')!important}.scrap-3{background-image:url('./collage/scrap-3.webp?no-inline')!important}
+  /* 흩날릴 조각을 미리 받아 둬서 처음 누를 때도 바로 나오게 한다 */
+  .friends::after{content:'';position:absolute;width:4px;height:4px;opacity:0;background:url('./collage/star.webp?no-inline'),url('./collage/scrap-1.webp?no-inline'),url('./collage/scrap-2.webp?no-inline'),url('./collage/scrap-3.webp?no-inline')}
   .poke{position:absolute;left:12%;right:4%;top:44px;height:230px;touch-action:manipulation}
-  .friends[data-pose] .eye,.friends[data-pose] .eye b{animation:none}
-  [data-pose=love] .cat{animation:none;rotate:5deg}[data-pose=love] .bear{animation:none;rotate:-6deg}[data-pose=love] .cat b{translate:34% 16%}[data-pose=love] .bear b{translate:-34% -16%}[data-pose=love] .cheek{scale:1.35}
-  [data-pose=jump] .cat{animation:jump .5s steps(5) 3}[data-pose=jump] .bear{animation:jump .5s .12s steps(5) 3}[data-pose=jump] .mouth{scale:1.2}
-  [data-pose=wow] .eye{scale:1.25}[data-pose=wow] .eye b{scale:.7}[data-pose=wow] .mouth{scale:.55 1.15}[data-pose=wow] .rays{scale:1.4;animation-duration:.3s}
+  .friends[data-pose] .face{animation:none}[data-pose=love] .face{background-position-x:50%}[data-pose=jump] .face{background-position-x:75%}[data-pose=wow] .face{background-position-x:100%}
+  [data-pose=love] .him{animation:none;rotate:4deg}[data-pose=love] .her{animation:none;rotate:-5deg}[data-pose=love] .love{scale:1.3}
+  [data-pose=jump] .him{animation:jump .5s steps(5) 4}[data-pose=jump] .her{animation:jump .5s .13s steps(5) 4}
+  [data-pose=wow] .doll{animation:startle .3s steps(3)}[data-pose=wow] .rays{scale:1.4;animation-duration:.3s}
 
   /* 맨 아래 크라프트지 */
   .kraft{position:relative;margin-top:22px;padding:34px 20px calc(38px + env(safe-area-inset-bottom));text-align:center;background:var(--paper) 0 0/384px,#C79E72;background-blend-mode:multiply}
@@ -80,8 +80,8 @@ html[data-theme=collage]{
   .recap-link{margin:8px 8px 26px;color:#FBF8F1;--sheet:#40597A}.badge{background:#FDFBF6!important;border:0;box-shadow:0 1px 2px #2a20182e}
   .notes{columns:auto;display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:30px 24px;padding:8px}.notes button{margin:0;--sheet:#F1CF86}.notes button:nth-child(even){--sheet:#F0C3B0}
   .page .world{border:0;box-shadow:none;background:none;padding:0}.korea,.world{filter:var(--shade)}
-  .korea path{fill:#B7C8A6;stroke:#FDFBF6;stroke-width:2}.korea [data-on],.world [data-on]{fill:#E28467}.korea [data-sel],.world [data-sel]{fill:#E5A93A;stroke:#FDFBF6;stroke-width:2}.world path{fill:#A9BE9B}.world [data-sel]{stroke-width:.4}.world [data-home]{fill:#2E2E33}
-  .regions [aria-pressed=true]{background:#E5A93A;outline:0}.regions [data-on]:not([aria-pressed=true]){background:#E28467}
+  .korea path{fill:#B7C8A6;stroke:#FDFBF6;stroke-width:2}.korea [data-on],.world [data-on]{fill:var(--mark,#E28467)}.korea [data-sel],.world [data-sel]{fill:#E5A93A;stroke:#FDFBF6;stroke-width:2}.world path{fill:#A9BE9B}.world [data-sel]{stroke-width:.4}.world [data-home]{fill:#2E2E33}
+  .regions [aria-pressed=true]{background:#E5A93A;outline:0}.regions [data-on]:not([aria-pressed=true]){background:var(--mark,#E28467)}
   .album button,.photo:not(.cover){border-radius:3px}.stars,.rate [aria-pressed=true]{color:#D99A26}
   /* 오늘은 빨간 색연필로 동그라미 */
   :is(.cal,.mini) [data-today]{background:none;color:inherit}.cal [data-today] b,.mini [data-today]{background:none;color:var(--ink);border:2px solid #D9503F;border-radius:52% 44% 58% 40%/48% 56% 42% 54%}
@@ -91,12 +91,12 @@ html[data-theme=collage]{
   .sheet{background:var(--paper) 0 0/384px,var(--bg);background-blend-mode:multiply}.sheet header{background:none}.sheet header::before{content:'';position:absolute;inset:0;z-index:-1;background:var(--bg)}
   .field input:not([type=checkbox],[type=file]),.field select,.field textarea{border:1.5px solid #2e2e3340}
   .c-paper{background:#F3ECDF}.gallery .tile{margin:10px 8px;--sheet:#F3ECDF}.gallery .c-paper{background:none}.pieces .c-deep,.tints .c-deep{background:#40597A}
-  @media(max-width:360px){.tile:not([data-wide]) h2 a svg{display:none}}
+  @media(max-width:360px){.friends{width:396px}.tile:not([data-wide]) h2 a svg{display:none}}
 }
 @keyframes sway{from{rotate:-1.2deg}to{rotate:1.4deg}}
-@keyframes blink{94%{transform:scaleY(.12)}98%{transform:none}}
-@keyframes look{0%{translate:0 0}30%{translate:24% 6%}52%{translate:-22% 8%}70%{translate:0 -20%}84%{translate:0 0}}
+@keyframes blink{94%{background-position-x:25%}98%{background-position-x:0}}
+@keyframes startle{40%{translate:0 -4%}}
 @keyframes flick{33%{rotate:4deg}66%{rotate:-3deg}}
 @keyframes beat{0%{scale:1}20%{scale:1.2}40%{scale:1}55%{scale:1.14}70%{scale:1}}
 @keyframes jump{40%{translate:0 -6%}}
-@keyframes fly{0%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--turn))}}
+@keyframes fly{0%{opacity:0;transform:none}8%{opacity:1}25%{transform:translate(calc(var(--dx)*.4),-34px) rotate(calc(var(--turn)*.3))}80%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--turn))}}

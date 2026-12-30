@@ -1,18 +1,18 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { ExternalLink } from 'lucide-react'
 import { useStore } from '../store'
 import { Dot, Sheet, Stars, safeLink, useName } from '../ui'
-import { Photo } from '../photos'
+import { Lightbox, Photo } from '../photos'
 import { FORMS } from '../schema'
 import { regionName } from '../regions'
-import { moment, pretty, WEEK, weekday } from '../dates'
+import { moment, pretty, today, WEEK, weekday } from '../dates'
 import type { Item, Who } from '../types'
 
 const day = (d: string) => `${pretty(d)} ${WEEK[weekday(d)]}요일`
 
 /** 기록을 누르면 먼저 나오는 읽기 화면. 입력 항목 표(schema.ts)를 보고 채우며, 수정 버튼은 쓴 사람에게만 보인다. */
 export function ViewSheet({ item: opened, onClose, onEdit }: { item: Item; onClose: () => void; onEdit: (item: Item) => void }) {
-  const { list, me } = useStore(); const nameOf = useName()
+  const { list, me, save, toast } = useStore(); const nameOf = useName(); const [big, setBig] = useState(false)
   const item = list(opened.kind).find(i => i.id === opened.id) as Item | undefined // 보는 동안 상대방이 고치거나 지울 수 있다
   if (!item || item.kind === 'settings' || item.kind === 'habitlog') return null
   const d = item.data as Record<string, unknown>, text = (k: string) => (typeof d[k] === 'string' ? d[k] as string : '')
@@ -37,11 +37,14 @@ export function ViewSheet({ item: opened, onClose, onEdit }: { item: Item; onClo
   const edited = item.kind !== 'bucket' && Date.parse(item.updatedAt) - Date.parse(item.createdAt) > 60000
   return <Sheet title={text('title') || text('caption') || FORMS[item.kind].name} onClose={onClose} action={item.author === me && <button className="btn" onClick={() => onEdit(item)}>수정</button>}>
     <div className="view">
-      {text('photo') && <Photo path={text('photo')} alt={text('caption') || text('title') || '사진'} />}
+      {text('photo') && <button className="enlarge" aria-label="사진 크게 보기" onClick={() => setBig(true)}><Photo path={text('photo')} alt={text('caption') || text('title') || '사진'} /></button>}
       {(when || tags.length > 0) && <p className="when">{when}{tags.map(t => <span className="tag" key={t}>{t}</span>)}</p>}
       {rows.length > 0 && <dl>{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
       {body && <p className="memo">{body}</p>}
+      {/* 버킷리스트 완료처럼 누구나 누를 수 있다 */}
+      {item.kind === 'place' && item.data.wish && <button className="btn wide went" onClick={async () => { const { wish: _, ...rest } = item.data; if (await save('place', { ...rest, date: today() }, item.id)) { toast('다녀온 곳으로 옮겼어요.'); onClose() } }}>다녀왔어요</button>}
       <p className="hint memo-info"><Dot who={item.author} />{nameOf(item.author)}, {moment(item.createdAt)}에 남겼어요{edited && <><br />{moment(item.updatedAt)}에 고쳤어요</>}</p>
     </div>
+    {big && text('photo') && <Lightbox path={text('photo')} alt={text('caption') || text('title')} onClose={() => setBig(false)} />}
   </Sheet>
 }
