@@ -231,8 +231,8 @@ h1,h2{line-height:1.25;font-weight:700}
 .tile h2 a::after{z-index:1}.tile button{z-index:2}
 /* 사진 여러 장 */
 .photos{list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.photos li{position:relative;aspect-ratio:1;border-radius:16px;overflow:hidden}.photos .photo{width:100%;height:100%;object-fit:cover}
-.photos li>b{position:absolute;left:6px;bottom:6px;padding:2px 9px;border-radius:999px;font-size:12px;background:var(--deep);color:var(--on)}
-.photos .drop,.photos .ahead{position:absolute;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:#000a;color:#fff}.photos .drop{right:4px;top:4px}.photos .ahead{left:4px;bottom:4px}.photos button svg{width:18px;height:18px}
+.photos li>b{position:absolute;left:6px;top:6px;padding:2px 9px;border-radius:999px;font-size:12px;background:var(--deep);color:var(--on)}
+.photos .drop,.photos .grip{position:absolute;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:#000a;color:#fff}.photos .drop{right:4px;top:4px}.photos .grip{right:4px;bottom:4px}.photos button svg{width:18px;height:18px}
 .photos .more label{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:100%;margin:0;border:1.5px dashed var(--mute);border-radius:16px;font-size:14px;cursor:pointer;position:relative}.photos .more input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .label small{margin-left:8px;font-weight:400}
 .slides{position:relative;margin-bottom:14px}.slide-row{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;align-items:center}.slide-row::-webkit-scrollbar{display:none}
@@ -246,7 +246,7 @@ h1,h2{line-height:1.25;font-weight:700}
 .check.stop{color:inherit;font-size:14px;font-weight:600;text-align:center}.check.stop[aria-pressed=true]{color:var(--card)}
 .course{list-style:none;padding:0;margin-top:14px}.course li{position:relative;display:flex;align-items:center;gap:14px;min-height:72px}.course .grow{padding:12px 0}.course .check{width:40px;height:40px;background-color:var(--card);z-index:1}.course .check[aria-pressed=true]{background:var(--both)}
 .course li:not(:last-child)::before{content:'';position:absolute;left:19px;top:50%;height:100%;border-left:2px dashed var(--mute);opacity:.6}.course li[data-done]:not(:last-child)::before{border-left-style:solid;border-color:var(--both);opacity:1}
-.course [data-done] b,.lines [data-done]>span{color:var(--mute);text-decoration:line-through}.course b{font-weight:600}.course-sort{margin:8px 0 0 auto}
+.course [data-done] b,.lines [data-done]>span{color:var(--mute);text-decoration:line-through}.course b{font-weight:600}
 .push{padding:12px 18px 16px}.push .toggle{font-size:16px}.push+.btn{margin-bottom:12px}[role=switch]:disabled{opacity:.45}
 
 /* 소식 종류 */
@@ -266,3 +266,9 @@ h1,h2{line-height:1.25;font-weight:700}
 .info-tip{position:fixed;inset:auto;margin:0;max-width:min(280px,calc(100vw - 24px));width:max-content;padding:11px 14px;border:0;border-radius:14px;background:var(--ink);color:var(--bg);font-size:14px;font-weight:400;line-height:1.5;letter-spacing:0;text-align:left;box-shadow:0 8px 24px #0003}.info-tip a{color:inherit;text-decoration:underline}
 .bar h1{flex:0 1 auto}.gap{flex:1}.sheet header h2{min-width:0}.label-row{display:flex;align-items:center;min-height:32px}.field .label-row label{display:block;font-size:14px;font-weight:600;margin:0}.spot:empty{display:none}.spot{margin-bottom:12px}
 .push-who{list-style:none}.push-who li{display:flex;align-items:center;justify-content:space-between;min-height:52px}.push-who li+li{border-top:1px solid var(--line)}.push-who .dot{width:10px;height:10px;margin-right:8px}.push-who b{font-size:14px;font-weight:600;color:var(--mute)}.push-who [data-on]{color:var(--both)}
+
+/* 끌어서 옮기기 */
+.grip{width:44px;height:44px;display:grid;place-items:center;flex:none;color:var(--mute);cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.course .grip{margin-left:-8px}.photos .grip{color:#fff}
+.order li{position:relative}[data-sorting]{-webkit-user-select:none;user-select:none}[data-sorting] .grip{cursor:grabbing}
+[data-held]{z-index:4;background:color-mix(in srgb,var(--card) 92%,transparent);border-radius:16px;box-shadow:0 10px 26px #0003}
+.course[data-sorting] li::before{visibility:hidden}

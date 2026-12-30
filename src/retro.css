@@ -20,7 +20,7 @@ html[data-theme=retro]{
   .lucide-route,.lucide-map-pin{--i:url('./retro/pin.svg')}
   /* 날씨 그림은 도트로 그린 것이 없어 선 그림을 그대로 쓴다 */
   svg.lucide:is(.lucide-sun,.lucide-moon,[class*=lucide-cloud]){background:none;-webkit-mask:none;mask:none;stroke:currentColor}svg.lucide:is(.lucide-sun,.lucide-moon,[class*=lucide-cloud])>*{display:inline}
-  .lucide-route{--i:url('./retro/pin.svg')}.lucide-arrow-left{--i:url('./retro/chevron-left.svg')}
+  .lucide-route{--i:url('./retro/pin.svg')}.lucide-grip-vertical{--i:url('./retro/grip-vertical.svg')}
   .lucide-arrow-up{--i:url('./retro/arrow-up.svg')}.lucide-arrow-down{--i:url('./retro/arrow-down.svg')}
   .lucide-bell{--i:url('./retro/bell.svg')}.lucide-settings-2{--i:url('./retro/settings-2.svg')}.lucide-paintbrush{--i:url('./retro/paintbrush.svg')}
   .lucide-camera{--i:url('./retro/camera.svg')}.lucide-star{--i:url('./retro/star.svg')}.lucide-sparkles{--i:url('./retro/sparkles.svg')}

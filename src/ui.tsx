@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { ArrowLeft, Camera, Check, ChevronLeft, Star, X } from 'lucide-react'
+import { Camera, Check, ChevronLeft, Star, X } from 'lucide-react'
 import { photosIn, useStore } from './store'
 import { Photo, shrink } from './photos'
+import { useSort } from './sort'
 import { FORMS, type Field, type FormKind } from './schema'
 import { COUNTRIES, KOREA, SEOUL } from './regions'
 import { today } from './dates'
@@ -215,14 +216,17 @@ function Picked({ file, alt }: { file: File; alt: string }) {
   return <img className="photo" src={src} alt={alt} />
 }
 const MAX_PHOTOS = 10
+/** 새로 고른 파일의 이름표. 순서를 바꿔도 같은 사진으로 알아본다. */
+const tags = new WeakMap<File, string>()
+const tagOf = (p: string | File) => { if (typeof p === 'string') return p; if (!tags.has(p)) tags.set(p, crypto.randomUUID()); return tags.get(p)! }
 /** 사진 여러 장. 저장된 사진은 경로로, 새로 고른 사진은 파일로 들고 있다가 저장할 때 올린다. */
 function PhotosField({ f, list, put }: { f: Field; list: (string | File)[]; put: (v: unknown) => void }) {
-  const { toast } = useStore()
+  const { toast } = useStore(), sort = useSort(list.map(tagOf), ids => put(ids.map(id => list.find(p => tagOf(p) === id)!)))
   const add = (files: File[]) => { if (list.length + files.length > MAX_PHOTOS) toast(`사진은 ${MAX_PHOTOS}장까지 넣을 수 있어요.`); put([...list, ...files].slice(0, MAX_PHOTOS)) }
   return <div className="field"><span className="label">{f.label}</span>
-    <ul className="photos">{list.map((p, i) => <li key={typeof p === 'string' ? p : `${p.name}-${p.lastModified}-${i}`}>
+    <ul className="photos">{list.map((p, i) => <li key={tagOf(p)} ref={sort.item(tagOf(p))}>
       {typeof p === 'string' ? <Photo path={p} alt={`${i + 1}번째 사진`} /> : <Picked file={p} alt={`${i + 1}번째 사진`} />}
-      {i === 0 ? <b>대표</b> : <button type="button" className="ahead" aria-label={`${i + 1}번째 사진 앞으로`} onClick={() => { const n = [...list]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; put(n) }}><ArrowLeft /></button>}
+      {i === 0 && <b>대표</b>}{list.length > 1 && sort.grip(tagOf(p), `${i + 1}번째 사진`)}
       <button type="button" className="drop" aria-label={`${i + 1}번째 사진 빼기`} onClick={() => put(list.filter((_, k) => k !== i))}><X /></button></li>)}
       {list.length < MAX_PHOTOS && <li className="more"><label><Camera />{list.length ? '더 넣기' : '사진 고르기'}<input type="file" accept="image/*" multiple aria-label="사진 고르기" onChange={e => { add([...e.target.files ?? []]); e.target.value = '' }} /></label></li>}</ul></div>
 }

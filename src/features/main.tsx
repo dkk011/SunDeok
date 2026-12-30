@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
-import { ArrowDown, ArrowUp, Bell, BookOpen, CalendarDays, Camera, Check, CheckCheck, Clapperboard, CloudSun, Globe, Images, ListChecks, Map as MapIcon, ChevronRight, LayoutGrid, LogOut, Milestone, NotebookPen, Paintbrush, Palette, Plus, Route, Settings2, Sparkles, UsersRound, Utensils, Wallet, type LucideIcon } from 'lucide-react'
+import { Bell, BookOpen, CalendarDays, Camera, Check, CheckCheck, Clapperboard, CloudSun, Globe, Images, ListChecks, Map as MapIcon, ChevronRight, LayoutGrid, LogOut, Milestone, NotebookPen, Paintbrush, Palette, Plus, Route, Settings2, Sparkles, UsersRound, Utensils, Wallet, type LucideIcon } from 'lucide-react'
 import { useStore } from '../store'
 import { Dot, Empty, HabitCheck, Info, Page, Sheet, Stars, useHabits, useName, usePlaces, type Editing } from '../ui'
 import { Photo, shrink } from '../photos'
+import { useSort } from '../sort'
 import { dayCount, diffDays, milestones, monthGrid, nextHundred, nextYearly, pretty, today, WEEK, weekday } from '../dates'
 import { FORMS, type FormKind } from '../schema'
 import { regionName } from '../regions'
@@ -305,10 +306,9 @@ export function SettingsTheme() {
 
 export function SettingsBlocks() {
   const { settings } = useStore(); const put = usePut(); const look = useLook()
-  const move = (i: number, by: number) => { const t = [...settings.tiles]; [t[i], t[i + by]] = [t[i + by], t[i]]; void put({ tiles: t }) }
+  const sort = useSort(settings.tiles, tiles => void put({ tiles }))
   return <Page title="블록 순서" info="꺼도 기록은 지워지지 않아요.">
-    <ul className="order">{settings.tiles.map((id, i) => { const n = look(id).name; const hid = settings.hidden.includes(id); return <li key={id}>
+    <ul className="order">{settings.tiles.map(id => { const n = look(id).name; const hid = settings.hidden.includes(id); return <li key={id} ref={sort.item(id)}>
       <label><input type="checkbox" role="switch" checked={!hid} onChange={() => void put({ hidden: hid ? settings.hidden.filter(h => h !== id) : [...settings.hidden, id] })} />{n}</label>
-      <button className="icon" aria-label={`${n} 위로`} disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp /></button>
-      <button className="icon" aria-label={`${n} 아래로`} disabled={i === settings.tiles.length - 1} onClick={() => move(i, 1)}><ArrowDown /></button></li> })}</ul></Page>
+      {sort.grip(id, n)}</li> })}</ul></Page>
 }

@@ -29,6 +29,13 @@ for (const [name, engine, opts] of phones) {
     await p.waitForTimeout(250); await p.screenshot({ path: `tests/shots/${name}-${n}.png` })
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} ${n}: 가로로 넘침`)
   }
+  /** 손잡이를 잡고 다른 손잡이 자리까지 끈다. mid는 끄는 도중에 확인할 일 */
+  const dragTo = async (from, to, mid) => {
+    const h = n => p.getByRole('button', { name: `${n} 끌어서 옮기기`, exact: true }); await h(from).scrollIntoViewIfNeeded(); await p.waitForTimeout(350)
+    const a = await h(from).boundingBox(), b = await h(to).boundingBox(), c = r => [r.x + r.width / 2, r.y + r.height / 2]
+    await p.mouse.move(...c(a)); await p.mouse.down(); await p.mouse.move(...c(b), { steps: 8 }); await p.waitForTimeout(200); await mid?.(); await p.mouse.up(); await p.waitForTimeout(120)
+    assert.equal(await p.locator('[data-held], [data-sorting]').count(), 0); assert.equal(await p.locator('.order li, .course li, .photos li').evaluateAll(l => l.filter(e => e.style.transform).length), 0, '끌기가 끝났는데 자리가 어긋남')
+  }
   const add = async (route, btn, fill) => {
     await visit(route); await p.getByRole('button', { name: `${btn} 추가`, exact: true }).first().click()
     for (const [k, v] of Object.entries(fill)) {
@@ -71,7 +78,7 @@ for (const [name, engine, opts] of phones) {
   await mark(6, 4); await mark(5, 2); assert.equal(await p.locator('.check[data-failed]').count(), 1); await shot('habit')
   // 순서를 바꾸면 습관 화면과 홈에 함께 적용되고 다시 열어도 남는다.
   await (await add('/habit', '습관', { title: '스트레칭' }))(); const topHabit = () => p.locator('.habit b').first().innerText(); assert.equal(await topHabit(), '물 마시기')
-  await p.getByRole('button', { name: '순서 바꾸기' }).click(); await p.getByRole('button', { name: '스트레칭 위로' }).click(); await shot('habit-order'); await p.getByRole('button', { name: '닫기' }).click(); assert.equal(await topHabit(), '스트레칭')
+  await p.getByRole('button', { name: '순서 바꾸기' }).click(); await dragTo('스트레칭', '물 마시기'); await shot('habit-order'); await p.getByRole('button', { name: '닫기' }).click(); assert.equal(await topHabit(), '스트레칭')
   await p.reload(); await p.locator('.habit').first().waitFor(); assert.equal(await topHabit(), '스트레칭')
   await (await add('/anniv', '기념일', { title: '생일', date: '1999-03-05' }))()
   // 100일 단위와 주년은 등록하지 않아도 채워진다. 만난 날은 2026-06-20이다.
@@ -88,7 +95,7 @@ for (const [name, engine, opts] of phones) {
   const color = async (name, background) => ({ name, mimeType: 'image/png', buffer: await sharp({ create: { width: 900, height: 700, channels: 3, background } }).png().toBuffer() })
   done = await add('/diary', '일기', { title: '사진 많은 날', body: '세 장을 남겼다.' })
   await p.setInputFiles('.photos input', [await color('r.png', '#d04040'), await color('g.png', '#40a060'), await color('b.png', '#4060d0')]); assert.equal(await p.locator('.photos li:not(.more)').count(), 3)
-  await p.getByRole('button', { name: '2번째 사진 앞으로' }).click(); await shot('photos-form'); await done()
+  await dragTo('2번째 사진', '1번째 사진', () => shot('drag-photo')); await shot('photos-form'); await done()
   const many = p.locator('.entry', { hasText: '사진 많은 날' }); await many.getByText('사진 3장').waitFor()
   const tone = loc => loc.evaluate(async i => { for (let n = 0; n < 100 && !(i.complete && i.naturalWidth); n++) await new Promise(ok => setTimeout(ok, 50)); const c = document.createElement('canvas').getContext('2d'); c.drawImage(i, 0, 0, 1, 1); const [r, g, b] = c.getImageData(0, 0, 1, 1).data; return r > g && r > b ? 'red' : g > b ? 'green' : 'blue' })
   assert.equal(await tone(many.locator('img')), 'green', '대표 사진이 첫 장이 아님')
@@ -108,7 +115,9 @@ for (const [name, engine, opts] of phones) {
   // 데이트 경로: 순서대로 적고, 바꾸고, 다녀온 곳을 체크한다.
   for (const [title, time] of [['서점', '13:00'], ['전시', '15:00'], ['저녁', '18:30']]) await (await add('/course', '들를 곳', { title, time }))()
   const stops = () => p.locator('.course b').allInnerTexts(); assert.deepEqual(await stops(), ['서점', '전시', '저녁'])
-  await p.getByRole('button', { name: '순서 바꾸기' }).click(); await p.getByRole('button', { name: '저녁 위로' }).click(); assert.deepEqual(await stops(), ['서점', '저녁', '전시']); await p.getByRole('button', { name: '다 바꿨어요' }).click()
+  await dragTo('저녁', '서점', () => shot('drag-course')); assert.deepEqual(await stops(), ['저녁', '서점', '전시']); await dragTo('저녁', '전시'); assert.deepEqual(await stops(), ['서점', '전시', '저녁'])
+  // 방향키로도 옮긴다. 제자리에 놓으면 그대로고, 손잡이가 아닌 곳을 끌면 순서가 바뀌지 않는다.
+  await p.getByRole('button', { name: '저녁 끌어서 옮기기' }).focus(); await p.keyboard.press('ArrowUp'); assert.deepEqual(await stops(), ['서점', '저녁', '전시']); await dragTo('저녁', '저녁'); assert.deepEqual(await stops(), ['서점', '저녁', '전시'])
   await (await add('/course', '들를 곳', { title: '산책' }))(); assert.deepEqual(await stops(), ['서점', '저녁', '전시', '산책'])
   await p.getByRole('button', { name: '서점 다녀왔어요' }).click(); await p.getByText('4곳 중 1곳 다녀왔어요').waitFor(); await shot('course')
   await p.waitForTimeout(300); await p.reload(); await p.getByText('4곳 중 1곳 다녀왔어요').waitFor(); assert.deepEqual(await stops(), ['서점', '저녁', '전시', '산책'])
@@ -124,6 +133,11 @@ for (const [name, engine, opts] of phones) {
   }
   for (const [sel, to] of [['.now', '#/calendar'], ['.pair figure', '#/album'], ['.peek', '#/diary']]) { await visit('/'); const b = await p.locator(`.tile ${sel}`).first().boundingBox(); await p.locator(`.tile ${sel}`).first().scrollIntoViewIfNeeded(); const at = await p.locator(`.tile ${sel}`).first().boundingBox(); assert.ok(b); await p.mouse.click(at.x + at.width / 2, at.y + at.height / 2); await p.waitForTimeout(200); assert.equal(await p.evaluate(() => location.hash), to) }
   await visit('/'); await p.locator('.tile').getByRole('button', { name: '저녁 다녀왔어요' }).click(); await p.getByText('4곳 중 2곳 다녀왔어요').waitFor(); assert.equal(await p.evaluate(() => location.hash), '#/'); await shot('home-course')
+  // 홈 블록 순서: 목록이 화면보다 길면 끝으로 끌 때 따라 움직이고, 바꾼 순서가 저장된다.
+  const names = () => p.locator('.order label').allInnerTexts(); await visit('/settings/blocks'); const was = await names(), full = p.viewportSize(); await dragTo(was[2], was[0]); assert.deepEqual(await names(), [was[2], was[0], was[1], ...was.slice(3)]); await dragTo(was[2], was[1]); assert.deepEqual(await names(), was)
+  await p.setViewportSize({ width: full.width, height: 460 }); await p.evaluate(() => scrollTo(0, 0)); const tall = await p.evaluate(() => document.documentElement.scrollHeight); const top = await p.getByRole('button', { name: `${was[0]} 끌어서 옮기기` }).boundingBox(); await p.mouse.move(top.x + 20, top.y + 20); await p.mouse.down(); await p.mouse.move(top.x + 20, 300, { steps: 4 }); await p.mouse.move(top.x + 20, 452, { steps: 4 })
+  await p.waitForFunction(() => scrollY + innerHeight >= document.documentElement.scrollHeight - 2, null, { timeout: 8000 }); await p.waitForTimeout(900); assert.ok(await p.evaluate(() => document.documentElement.scrollHeight) <= tall + 2, '끄는 동안 페이지가 길어짐'); await p.mouse.up(); await p.waitForTimeout(150); const moved = await names(); assert.ok(moved.indexOf(was[0]) >= was.length - 3, '끝까지 끌리지 않음'); assert.deepEqual([...moved].sort(), [...was].sort())
+  await p.setViewportSize(full); await p.waitForTimeout(300); await p.reload(); await p.locator('.order label').first().waitFor(); assert.deepEqual(await names(), moved); await p.getByRole('button', { name: `${was[0]} 끌어서 옮기기` }).focus(); for (let i = moved.indexOf(was[0]); i > 0; i--) await p.keyboard.press('ArrowUp'); assert.deepEqual(await names(), was)
   // 정보 아이콘: 누르기 전에는 숨어 있고, 말풍선이 화면 안에 뜨며, 다른 곳을 누르면 닫힌다. 시트 위에서도 보인다.
   for (const [route, before, about, text] of [['/habit', null, '습관', '칸을 누를 때마다'], ['/settings/blocks', null, '블록 순서', '꺼도 기록은'], ['/settings', null, '글꼴과 지도 출처', 'Natural Earth'], ['/', '블록 고르기', '첫 화면에 놓을 블록', '블록을 빼도']]) {
     await visit(route); if (before) await p.getByRole('button', { name: before, exact: true }).click()

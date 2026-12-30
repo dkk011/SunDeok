@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { ArrowDown, ArrowUp, Check, ChevronLeft, ChevronRight, ExternalLink, Plus } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, ExternalLink, Plus } from 'lucide-react'
 import { photosIn, useStore } from '../store'
 import { Dot, Empty, HabitCheck, Page, Sheet, Stars, safeLink, useHabits, useName, usePlaces, type Editing } from '../ui'
 import { Photo } from '../photos'
+import { useSort } from '../sort'
 import { addDays, dayCount, diffDays, milestones, moment, nextYearly, pretty, shiftMonth, today, WEEK, weekday } from '../dates'
 import { FORMS, type FormKind } from '../schema'
 import { dLabel } from './main'
@@ -71,11 +72,9 @@ export function Habit({ open }: P) {
 
 function HabitOrder({ onClose }: { onClose: () => void }) {
   const { settings, save } = useStore(); const l = useHabits()
-  const move = (i: number, by: number) => { const ids = l.map(h => h.id); [ids[i], ids[i + by]] = [ids[i + by], ids[i]]; void save('settings', { ...settings, habits: ids }, 'settings') }
+  const sort = useSort(l.map(h => h.id), habits => void save('settings', { ...settings, habits }, 'settings'))
   return <Sheet title="습관 순서" onClose={onClose}>
-    <ul className="order">{l.map((h, i) => <li key={h.id}><span className="grow">{h.data.title}</span>
-      <button className="icon" aria-label={`${h.data.title} 위로`} disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp /></button>
-      <button className="icon" aria-label={`${h.data.title} 아래로`} disabled={i === l.length - 1} onClick={() => move(i, 1)}><ArrowDown /></button></li>)}</ul></Sheet>
+    <ul className="order">{l.map(h => <li key={h.id} ref={sort.item(h.id)}><span className="grow">{h.data.title}</span>{sort.grip(h.id, h.data.title)}</li>)}</ul></Sheet>
 }
 
 export function Money({ open }: P) {
