@@ -41,7 +41,7 @@ npm run dev
 
 - `npm test`: 날짜 계산
 - `node tests/security.mjs`: 등록된 두 사람만 접근할 수 있는지
-- `npm run build` 후 `npx vite preview --port 4173`을 켜고 `node tests/e2e.mjs`: 갤럭시(Chromium), 아이폰(WebKit) 크기의 전체 흐름
+- `npm run test:build` 후 `npx vite preview --outDir node_modules/.e2e --port 4173`을 켜고 `node tests/e2e.mjs`: 갤럭시(Chromium), 아이폰(WebKit) 크기의 전체 흐름. 실제 기록에 닿지 않는 체험 모드 빌드를 씁니다.
 
 ## 코드 위치
 

@@ -2,7 +2,10 @@ export type Slot = 'a' | 'b'
 export type Who = Slot | 'both'
 
 export interface DataMap {
-  settings: { nameA: string; nameB: string; start: string; theme: string; tiles: string[]; hidden: string[] }
+  settings: { nameA: string; nameB: string; start: string; theme: string; tiles: string[]; hidden: string[]
+    /** 표지 사진 */ photo?: string
+    /** 첫 화면 조각의 이름, 크기, 색. 비어 있으면 기본값을 쓴다. */
+    looks?: Record<string, { name?: string; wide?: boolean; tint?: string }> }
   event: { title: string; date: string; end?: string; time?: string; who: Who; isDate?: boolean; memo?: string; photo?: string }
   anniv: { title: string; date: string; yearly?: boolean }
   bucket: { title: string; done?: boolean; doneDate?: string }

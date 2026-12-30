@@ -4,10 +4,10 @@ import type { DataMap, Item, Kind, Slot } from './types'
 import { today } from './dates'
 
 export const TILES = ['calendar', 'diary', 'bucket', 'album', 'map', 'world', 'culture', 'food', 'habit', 'money', 'anniv', 'note']
-export const DEFAULTS: DataMap['settings'] = { nameA: '나', nameB: '너', start: '', theme: 'forest', tiles: TILES, hidden: [] }
+export const DEFAULTS: DataMap['settings'] = { nameA: '나', nameB: '너', start: '', theme: 'sea', tiles: TILES, hidden: [] }
 
 interface Store {
-  me: Slot; setMe?: (s: Slot) => void
+  me: Slot; /** 이름을 늘어놓는 순서. 항상 자기 자신이 먼저다. */ pair: [Slot, Slot]; setMe?: (s: Slot) => void
   settings: DataMap['settings']; ready: boolean; local: boolean
   list<K extends Kind>(kind: K): Item<K>[]
   save<K extends Kind>(kind: K, data: DataMap[K], id?: string): Promise<boolean>
@@ -91,14 +91,19 @@ export function StoreProvider({ backend, me, setMe, local, signOut, children }: 
     for (const i of items.values()) { const l = by.get(i.kind); if (l) l.push(i); else by.set(i.kind, [i]) }
     const saved = (by.get('settings')?.[0] as Item<'settings'> | undefined)?.data
     const settings = { ...DEFAULTS, start: today(), ...saved }
+    if (settings.theme === 'forest') settings.theme = DEFAULTS.theme // 예전 디자인의 기본색. 저장된 값도 새 기본색으로 잇는다.
     settings.tiles = [...settings.tiles.filter(t => TILES.includes(t)), ...TILES.filter(t => !settings.tiles.includes(t))]
     return {
-      me, setMe, local, signOut, ready, settings, save, remove, toast, backend,
+      me, pair: me === 'a' ? ['a', 'b'] : ['b', 'a'], setMe, local, signOut, ready, settings, save, remove, toast, backend,
       list: <K extends Kind>(k: K) => (by.get(k) ?? []) as unknown as Item<K>[],
     }
   }, [items, me, setMe, local, signOut, ready, save, remove, toast, backend])
 
-  useEffect(() => { document.documentElement.dataset.theme = value.settings.theme }, [value.settings.theme])
+  useEffect(() => {
+    const root = document.documentElement
+    root.dataset.theme = value.settings.theme
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(root).getPropertyValue('--bg').trim())
+  }, [value.settings.theme])
 
   return <Ctx.Provider value={value}>
     {ready ? children : <div className="splash">{failed

@@ -70,13 +70,13 @@ export function Habit({ open }: P) {
 }
 
 export function Money({ open }: P) {
-  const { list } = useStore(); const nameOf = useName(); const [m, setM] = useState(today().slice(0, 7))
+  const { list, pair } = useStore(); const nameOf = useName(); const [m, setM] = useState(today().slice(0, 7))
   const l = newest(list('money').filter(i => i.data.date.startsWith(m))); const sum = (f: (i: typeof l[number]) => boolean) => l.filter(f).reduce((n, i) => n + i.data.amount, 0)
   const total = sum(() => true), a = sum(i => i.data.paidBy === 'a'), b = total - a, gap = Math.floor(Math.abs(a - b) / 2)
   const cats = [...new Set(l.map(i => i.data.category))].map(c => ({ c, n: sum(i => i.data.category === c) })).sort((x, y) => y.n - x.n)
   return <Page title="가계부" action={<Add kind="money" open={open} />}>
     <div className="ledger"><div className="mv"><button className="icon" aria-label="이전 달" onClick={() => setM(shiftMonth(m, -1))}><ChevronLeft /></button><span>{m.slice(0, 4)}년 {Number(m.slice(5))}월</span><button className="icon" aria-label="다음 달" onClick={() => setM(shiftMonth(m, 1))}><ChevronRight /></button></div>
-      <strong>{won(total)}</strong>{total > 0 && <><div className="split"><i style={{ flexGrow: a }} /><i style={{ flexGrow: b }} /></div><p><span><Dot who="a" />{nameOf('a')} {won(a)}</span><span><Dot who="b" />{nameOf('b')} {won(b)}</span></p>
+      <strong>{won(total)}</strong>{total > 0 && <><div className="split">{pair.map(w => <i key={w} className={w} style={{ flexGrow: w === 'a' ? a : b }} />)}</div><p>{pair.map(w => <span key={w}><Dot who={w} />{nameOf(w)} {won(w === 'a' ? a : b)}</span>)}</p>
         {gap > 0 && <p className="hint">반씩 낸다면 {nameOf(a > b ? 'b' : 'a')} → {nameOf(a > b ? 'a' : 'b')} {won(gap)}</p>}</>}</div>
     {cats.length > 1 && <div className="cats">{cats.map(({ c, n }) => <div key={c}><span>{c}</span><div className="meter"><i style={{ width: `${n / cats[0].n * 100}%` }} /></div><span>{won(n)}</span></div>)}</div>}
     {l.map(i => <button className="row" key={i.id} onClick={() => open({ kind: 'money', item: i })}><Dot who={i.data.paidBy} /><span className="grow"><b>{i.data.title}</b><small>{pretty(i.data.date)}, {i.data.category}</small></span><b className="num">{won(i.data.amount)}</b></button>)}
@@ -98,7 +98,7 @@ export function Note({ open }: P) {
 }
 
 export function Recap() {
-  const { list, settings } = useStore(); const nameOf = useName(); const [y, setY] = useState(Number(today().slice(0, 4)))
+  const { list, settings, pair } = useStore(); const nameOf = useName(); const [y, setY] = useState(Number(today().slice(0, 4)))
   const inY = (d?: string) => !!d?.startsWith(String(y))
   const dates = new Set<string>(); for (const e of list('event')) if (e.data.isDate) { const n = diffDays(e.data.date, e.data.end ?? e.data.date); for (let i = 0; i <= Math.min(n, 366); i++) { const d = addDays(e.data.date, i); if (inY(d) && d <= today()) dates.add(d) } }
   const places = list('place').filter(i => inY(i.data.date)), diary = list('diary').filter(i => inY(i.data.date)), cul = list('culture').filter(i => inY(i.data.date)), photos = newest(list('photo').filter(i => inY(i.data.date)))
@@ -106,7 +106,7 @@ export function Recap() {
   const stats: [string, number, string, string][] = [
     ['만난 날', dates.size, '일', '달력에 데이트로 표시한 날'],
     ['다녀온 지역', regions.length, '곳', regions.slice(0, 5).join(', ')],
-    ['쓴 일기', diary.length, '편', `${nameOf('a')} ${diary.filter(i => i.author === 'a').length}, ${nameOf('b')} ${diary.filter(i => i.author === 'b').length}`],
+    ['쓴 일기', diary.length, '편', pair.map(w => `${nameOf(w)} ${diary.filter(i => i.author === w).length}`).join(', ')],
     ['같이 본 것', cul.length, '편', best ? `가장 좋았던 건 ${best.data.title}` : ''],
     ['이룬 버킷리스트', list('bucket').filter(i => inY(i.data.doneDate)).length, '개', ''],
     ['남긴 사진', photos.length, '장', ''],

@@ -1,18 +1,16 @@
 import { lazy, Suspense, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { CalendarDays, CircleDot, LayoutGrid, Plus, Settings2 } from 'lucide-react'
 import type { Session } from '@supabase/supabase-js'
 import { localBackend, remoteBackend, supabase } from './backend'
 import { StoreProvider } from './store'
-import { EntrySheet, Sheet, go, type Editing } from './ui'
-import { FORMS, type FormKind } from './schema'
+import { EntrySheet, type Editing } from './ui'
 import type { Slot } from './types'
-import { Home, More, Settings, FEATURES } from './features/main'
+import { Home, More, News, Settings, SettingsBlocks, SettingsTheme, SettingsUs } from './features/main'
 import { Calendar } from './features/calendar'
 import { Album, Anniv, Bucket, Culture, Diary, Food, Habit, Money, Note, Recap } from './features/lists'
 const Maps = lazy(() => import('./features/maps'))
 
 export function App() {
-  return supabase ? <Remote /> : <Local />
+  return <><div className="backdrop" aria-hidden="true" />{supabase ? <Remote /> : <Local />}</>
 }
 
 function Local() {
@@ -77,19 +75,22 @@ const read = () => location.hash.replace(/^#/, '') || '/'
 function Shell() {
   const [path, setPath] = useState(read)
   const [edit, setEdit] = useState<Editing>()
-  const [adding, setAdding] = useState(false)
   useEffect(() => {
-    const on = () => { setPath(read()); setEdit(undefined); setAdding(false); scrollTo(0, 0) }
+    const on = () => { setPath(read()); setEdit(undefined); scrollTo(0, 0) }
     addEventListener('hashchange', on)
     return () => removeEventListener('hashchange', on)
   }, [])
   const p = { open: setEdit }
   const screen = (() => {
     switch (path) {
-      case '/': return <Home />
+      case '/': return <Home {...p} />
       case '/calendar': return <Calendar {...p} />
       case '/more': return <More />
+      case '/news': return <News />
       case '/settings': return <Settings />
+      case '/settings/us': return <SettingsUs />
+      case '/settings/theme': return <SettingsTheme />
+      case '/settings/blocks': return <SettingsBlocks />
       case '/diary': return <Diary {...p} />
       case '/bucket': return <Bucket {...p} />
       case '/album': return <Album {...p} />
@@ -102,25 +103,11 @@ function Shell() {
       case '/anniv': return <Anniv {...p} />
       case '/note': return <Note {...p} />
       case '/recap': return <Recap />
-      default: return <Home />
+      default: return <Home {...p} />
     }
   })()
-  const tab = (to: string, label: string, icon: React.ReactNode, on = path === to) =>
-    <a href={`#${to}`} aria-current={on ? 'page' : undefined}>{icon}<span>{label}</span></a>
   return <>
     <Suspense fallback={<main className="page" />}>{screen}</Suspense>
-    <nav className="tabs" aria-label="주요 메뉴">
-      {tab('/', '오늘', <CircleDot />)}
-      {tab('/calendar', '달력', <CalendarDays />)}
-      <button className="add" aria-label="새로 남기기" onClick={() => setAdding(true)}><Plus /></button>
-      {tab('/more', '모음', <LayoutGrid />, !['/', '/calendar', '/settings'].includes(path))}
-      {tab('/settings', '우리', <Settings2 />)}
-    </nav>
-    {adding && <Sheet title="무엇을 남길까요" onClose={() => setAdding(false)}>
-      <div className="quick">{(Object.keys(FORMS) as FormKind[]).map(k => {
-        const F = FEATURES.find(x => x.form === k)!
-        return <button key={k} onClick={() => { setAdding(false); go(F.path); setTimeout(() => setEdit({ kind: k }), 60) }}><F.icon />{FORMS[k].name}</button>
-      })}</div></Sheet>}
     {edit && <EntrySheet key={edit.item?.id ?? edit.kind} edit={edit} onClose={() => setEdit(undefined)} />}
   </>
 }

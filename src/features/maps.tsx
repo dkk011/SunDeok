@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import KoreaShapes from './korea'
 import { geoNaturalEarth1, geoPath } from 'd3-geo'
 import { feature } from 'topojson-client'
 import type { GeometryCollection, Topology } from 'topojson-specification'
@@ -17,6 +18,10 @@ const shapes = (() => {
   const path = geoPath(geoNaturalEarth1().fitSize([360, 190], all))
   return all.features.map((f, i) => ({ id: i, key: f.id ? numericToKey(String(f.id)) : '', d: path(f) ?? '' }))
 })()
+
+export function WorldShapes({ on, sel, onPick }: { on: Set<string>; sel?: string; onPick?: (key: string) => void }) {
+  return <svg className="world" viewBox="0 0 360 190" role="img" aria-label="함께 다녀온 나라 지도">{shapes.map(s => <path key={s.id} d={s.d} data-on={on.has(s.key) || undefined} data-home={s.key === 'world:KR' || undefined} data-sel={(!!sel && sel === s.key) || undefined} onClick={() => { if (s.key.length === 8 && s.key !== 'world:KR') onPick?.(s.key) }} />)}</svg>
+}
 
 export default function Maps({ world, open }: { world?: boolean; open: (e: Editing) => void }) {
   const { list } = useStore()
@@ -37,8 +42,10 @@ export default function Maps({ world, open }: { world?: boolean; open: (e: Editi
   return <Page title={world ? '세계 지도' : '데이트 지도'} action={<button className="icon fill" aria-label="다녀온 곳 추가" onClick={add}><Plus /></button>}>
     {!world && <div className="chips"><button aria-pressed={scope === 'kr'} onClick={() => { setScope('kr'); setSel(undefined) }}>전국</button><button aria-pressed={scope === 'seoul'} onClick={() => { setScope('seoul'); setSel(undefined) }}>서울</button></div>}
     <p className="lead">{world ? `${n}개국을 함께 다녀왔어요` : `${tiles.length}곳 중 ${n}곳을 함께 다녀왔어요`}</p>
-    {world ? <svg className="world" viewBox="0 0 360 190" role="img" aria-label={`다녀온 나라 ${n}개국`}>{shapes.map(s => <path key={s.id} d={s.d} data-on={count.has(s.key) || undefined} data-home={s.key === 'world:KR' || undefined} data-sel={sel === s.key || undefined} onClick={() => { if (s.key.length === 8 && s.key !== 'world:KR') setSel(sel === s.key ? undefined : s.key) }} />)}</svg>
-      : <div className={`tilemap ${scope}`}>{tiles.map(([name, x, y]) => { const k = `${scope}:${name}`, c = count.get(k) ?? 0; const pic = places.find(p => p.data.region === k && p.data.photo)?.data.photo; return <button key={k} style={{ gridColumn: x + 1, gridRow: y + 1 }} data-on={c > 0 || undefined} data-pic={!!pic || undefined} aria-pressed={sel === k} aria-label={`${name}, 기록 ${c}개`} onClick={() => setSel(sel === k ? undefined : k)}>{pic && <Photo path={pic} />}<b>{name}</b>{c > 0 && <small>{c}</small>}</button> })}</div>}
+    {world ? <WorldShapes on={new Set(count.keys())} sel={sel} onPick={k => setSel(sel === k ? undefined : k)} />
+      : scope === 'kr' ? <><KoreaShapes on={new Set(count.keys())} sel={sel} onPick={k => setSel(sel === k ? undefined : k)} />
+        <div className="regions" role="group" aria-label="지역">{KOREA.map(([name]) => { const k = `kr:${name}`, c = count.get(k) ?? 0; return <button key={k} data-on={c > 0 || undefined} aria-pressed={sel === k} aria-label={`${name}, 기록 ${c}개`} onClick={() => setSel(sel === k ? undefined : k)}>{name}{c > 0 && <small>{c}</small>}</button> })}</div></>
+      : <div className="tilemap seoul">{tiles.map(([name, x, y]) => { const k = `${scope}:${name}`, c = count.get(k) ?? 0; const pic = places.find(p => p.data.region === k && p.data.photo)?.data.photo; return <button key={k} style={{ gridColumn: x + 1, gridRow: y + 1 }} data-on={c > 0 || undefined} data-pic={!!pic || undefined} aria-pressed={sel === k} aria-label={`${name}, 기록 ${c}개`} onClick={() => setSel(sel === k ? undefined : k)}>{pic && <Photo path={pic} />}<b>{name}</b>{c > 0 && <small>{c}</small>}</button> })}</div>}
     <h2 className="month">{sel ? regionName(sel) : '모든 기록'}</h2>
     {shown.map(i => <button className="row" key={i.id} onClick={() => open({ kind: 'place', item: i })}>{i.data.photo && <Photo path={i.data.photo} className="thumb" />}<span className="grow"><b>{i.data.title}</b><small>{[regionName(i.data.region), pretty(i.data.date), i.data.memo].filter(Boolean).join(', ')}</small></span></button>)}
     {!shown.length && <Empty onAdd={add} label="다녀온 곳 추가">{sel ? `${regionName(sel)}에는 아직 기록이 없어요.` : '다녀온 곳을 남기면 지도가 채워져요.'}</Empty>}</Page>

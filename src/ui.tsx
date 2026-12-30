@@ -12,7 +12,7 @@ export const go = (path: string) => { location.hash = path }
 export function Page({ title, action, children, back = true }: { title: string; action?: ReactNode; children: ReactNode; back?: boolean }) {
   return <main className="page">
     <header className="bar">
-      {back && <button className="icon" aria-label="뒤로" onClick={() => (history.length > 1 ? history.back() : go('/more'))}><ChevronLeft /></button>}
+      {back && <button className="icon" aria-label="뒤로" onClick={() => (history.length > 1 ? history.back() : go('/'))}><ChevronLeft /></button>}
       <h1>{title}</h1>{action}
     </header>
     {children}
@@ -117,7 +117,7 @@ export function EntrySheet({ edit, onClose }: { edit: Editing; onClose: () => vo
 }
 
 function FieldRow({ f, v, put, file, setFile }: { f: Field; v: unknown; put: (v: unknown) => void; file?: File; setFile: (f?: File) => void }) {
-  const nameOf = useName()
+  const nameOf = useName(); const { pair } = useStore()
   const id = `f-${f.key}`
   const s = (v as string | undefined) ?? ''
   const chips = (opts: { value: string; label: string }[]) => <div className="chips" role="group" aria-label={f.label}>
@@ -128,8 +128,8 @@ function FieldRow({ f, v, put, file, setFile }: { f: Field; v: unknown; put: (v:
   const body = (() => {
     switch (f.type) {
       case 'textarea': return <textarea id={id} rows={4} value={s} onChange={e => put(e.target.value)} />
-      case 'who': return chips((['both', 'a', 'b'] as const).map(w => ({ value: w, label: nameOf(w) })))
-      case 'slot': return chips((['a', 'b'] as const).map(w => ({ value: w, label: nameOf(w) })))
+      case 'who': return chips((['both', ...pair] as const).map(w => ({ value: w, label: nameOf(w) })))
+      case 'slot': return chips(pair.map(w => ({ value: w, label: nameOf(w) })))
       case 'choice': return chips(f.options!.map(o => ({ value: o, label: o })))
       case 'rating': return <div className="rate" role="group" aria-label="별점">{[1, 2, 3, 4, 5].map(n =>
         <button type="button" key={n} aria-label={`${n}점`} aria-pressed={Number(v) >= n} onClick={() => put(v === n ? 0 : n)}><Star /></button>)}</div>

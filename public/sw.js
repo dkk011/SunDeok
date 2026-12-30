@@ -1,5 +1,5 @@
 // 앱 화면만 캐시한다. 기록과 사진(Supabase)은 여기서 다루지 않는다.
-const CACHE = 'sundeok-v1'
+const CACHE = 'sundeok-v2'
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.add('/')).then(() => self.skipWaiting())) })
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()))
