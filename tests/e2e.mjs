@@ -54,8 +54,25 @@ for (const [name, engine, opts] of phones) {
   done = await add('/food', '맛집', { title: '나쁜 링크', link: 'javascript:alert(1)' }); await p.getByRole('button', { name: '저장', exact: true }).click(); await p.getByRole('alert').waitFor(); await p.getByRole('button', { name: '닫기' }).click()
   await (await add('/habit', '습관', { title: '물 마시기' }))(); await p.locator('.check.a:not(:disabled)').last().click(); await shot('habit')
   await (await add('/anniv', '기념일', { title: '생일', date: '1999-03-05' }))()
+  // 100일 단위와 주년은 등록하지 않아도 채워진다. 만난 날은 2026-06-20이다.
+  for (const name of ['100일', '1주년', '생일']) await p.locator('.row b', { hasText: new RegExp(`^${name}$`) }).waitFor()
+  const rows = await p.locator('.row').count(); await p.getByRole('button', { name: '1년치 더 보기' }).click(); assert.ok(await p.locator('.row').count() >= rows + 4); await shot('anniv')
   await (await add('/note', '메모', { title: '약속', body: '늦으면 먼저 연락하기' }))()
+  // 메모는 누르면 읽기 화면이 먼저 나오고, 수정 버튼을 눌러야 고칠 수 있다.
+  const memo = p.locator('.notes button'), sheet = p.locator('.sheet'); assert.match(await memo.innerText(), /하루, \d+월 \d+일 오[전후]\s\d+:\d\d/); await shot('notes')
+  await memo.click(); await sheet.getByText(/하루, .*에 남겼어요/).waitFor(); assert.equal(await sheet.locator('form').count(), 0); assert.equal(await sheet.getByText('고쳤어요').count(), 0); await shot('note')
+  await sheet.getByRole('button', { name: '수정', exact: true }).click(); await p.getByRole('heading', { name: '메모 고치기' }).waitFor(); assert.equal(await sheet.count(), 1)
+  await p.fill('#f-body', '늦으면 10분 전에 연락하기'); await p.getByRole('button', { name: '저장', exact: true }).click(); await sheet.waitFor({ state: 'detached' })
+  await memo.click(); await sheet.getByText('늦으면 10분 전에 연락하기').waitFor(); await p.getByRole('button', { name: '닫기' }).click(); await sheet.waitFor({ state: 'detached' })
   await visit('/calendar'); await p.getByRole('button', { name: '이 날 일정 추가' }).click(); await p.fill('#f-title', '저녁 약속'); await p.getByRole('switch', { name: '데이트하는 날' }).check(); await shot('form'); await p.getByRole('button', { name: '저장', exact: true }).click(); await p.locator('.sheet').waitFor({ state: 'detached' }); await shot('calendar')
+  // 공휴일과 우리 기념일은 따로 적지 않아도 달력에 뜬다.
+  const toMonth = async m => { for (let i = 0; i < 12 && await p.locator('.bar h1').innerText() !== m; i++) await p.getByRole('button', { name: '다음 달' }).click(); assert.equal(await p.locator('.bar h1').innerText(), m) }
+  await toMonth('1월'); await p.getByRole('button', { name: /1월 1일, 신정/ }).click(); await p.locator('.row', { hasText: '신정' }).getByText('공휴일').waitFor(); await shot('holiday')
+  await toMonth('3월'); await p.getByRole('button', { name: /3월 5일, 생일/ }).click(); await p.locator('button.row', { hasText: '생일' }).getByText('기념일').waitFor()
+  await toMonth('6월'); await p.getByRole('button', { name: /6월 20일, \d+주년/ }).waitFor()
+  // 옆으로 밀면 달이 넘어가고, 위아래로 움직이면 그대로다.
+  const drag = async (dx, dy) => { const b = await p.locator('.cal').boundingBox(), x = b.x + b.width / 2, y = b.y + 100; await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + dx, y + dy, { steps: 4 }); await p.mouse.up() }
+  for (const [dx, dy, m] of [[-110, 8, '7월'], [110, -8, '6월'], [20, 120, '6월']]) { await drag(dx, dy); await p.locator('.bar h1', { hasText: m }).waitFor() }
   await visit('/'); await p.getByRole('button', { name: '첫 화면 꾸미기' }).click(); await p.getByLabel('표지 사진 고르기').setInputFiles(file); await p.locator('.hero .cover[src]').waitFor(); await shot('decorate')
   await p.locator('.pieces').getByRole('button', { name: '버킷리스트' }).click(); await p.fill('#tn', '언젠가 꼭'); await p.getByRole('button', { name: '적용' }).click(); await p.getByRole('button', { name: '짙게' }).click(); await shot('piece'); await p.getByRole('button', { name: '닫기' }).click()
   assert.ok(await p.locator('.tile.c-deep', { hasText: '언젠가 꼭' }).isVisible())
@@ -73,7 +90,11 @@ for (const [name, engine, opts] of phones) {
   await visit('/settings/us'); await p.getByRole('button', { name: '이든', exact: true }).click(); await visit('/'); assert.deepEqual(await p.locator('.top h1 span').allInnerTexts(), ['이든', '하루']); await p.getByRole('link', { name: '소식, 새 소식 있음' }).click(); await p.getByText('광안리').waitFor(); await shot('news')
   await visit('/'); await p.getByRole('link', { name: '소식', exact: true }).waitFor()
   await visit('/settings/theme'); await shot('theme')
-  for (const [n, f] of [['풀밭', 'meadow'], ['맑은 날', 'sea'], ['복숭아', 'plum'], ['흰 종이', 'paper']]) { await visit('/settings/theme'); await p.getByRole('button', { name: n, exact: true }).click(); await visit('/'); await shot(`mood-${f}`) }
+  for (const [n, f] of [['풀밭', 'meadow'], ['맑은 날', 'sea'], ['복숭아', 'plum'], ['흰 종이', 'paper'], ['레트로 웹', 'retro']]) { await visit('/settings/theme'); await p.getByRole('button', { name: n, exact: true }).click(); await visit('/'); assert.equal(await p.evaluate(() => getComputedStyle(document.body).fontFamily.includes('Galmuri')), f === 'retro'); await shot(`mood-${f}`); if (f === 'retro') await p.locator('.duckboat').waitFor(); else assert.equal(await p.locator('.duckboat').count(), 0) }
+  // 레트로 웹 홈의 오리배는 누를 때마다 다른 반응을 보이고 잠시 뒤 잠잠해진다.
+  const duck = p.getByRole('button', { name: '오리배 톡 건드리기' }), bubble = p.locator('.say'); await duck.click(); await bubble.waitFor(); const first = await bubble.innerText(); await duck.click(); await p.waitForTimeout(150); assert.notEqual(await bubble.innerText(), first); await shot('duck'); await bubble.waitFor({ state: 'detached' })
+  await p.getByRole('button', { name: '노을 그림 톡 건드리기' }).click(); await shot('sunset')
+  await visit('/map'); await p.locator('.korea path', { hasText: '강원' }).click(); await p.locator('.picked image').waitFor(); assert.equal(await p.locator('.korea [data-sel]').evaluate(e => getComputedStyle(e).fill), 'rgb(255, 216, 74)'); await shot('pick')
   await visit('/settings/theme'); await p.getByRole('button', { name: '밤' }).click(); await visit('/'); await shot('night'); await visit('/settings/blocks'); await shot('blocks')
   await visit('/diary'); await p.getByText('첫눈 온 날').click(); await p.getByRole('button', { name: '삭제', exact: true }).click(); await p.getByRole('button', { name: /한 번 더/ }).click(); await p.locator('.entry').waitFor({ state: 'detached' })
   assert.deepEqual(errors, [], `${name} 콘솔 오류`)

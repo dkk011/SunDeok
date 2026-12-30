@@ -3,11 +3,15 @@ import { ArrowDown, ArrowUp, Bell, BookOpen, CalendarDays, Camera, Check, CheckC
 import { useStore } from '../store'
 import { Dot, Empty, Page, Sheet, Stars, useName, type Editing } from '../ui'
 import { Photo, shrink } from '../photos'
-import { dayCount, diffDays, monthGrid, nextHundred, nextYearly, pretty, today, WEEK, weekday } from '../dates'
+import { dayCount, diffDays, milestones, monthGrid, nextHundred, nextYearly, pretty, today, WEEK, weekday } from '../dates'
 import { FORMS, type FormKind } from '../schema'
 import { regionName } from '../regions'
+import { holidays } from '../holidays'
+import type { Item } from '../types'
 
 const KoreaShapes = lazy(() => import('./korea'))
+const DuckBoat = lazy(() => import('./duckboat'))
+const Sunset = lazy(() => import('./sunset'))
 const WorldShapes = lazy(() => import('./maps').then(m => ({ default: m.WorldShapes })))
 
 export const FEATURES: { id: string; path: string; name: string; icon: LucideIcon; form: FormKind }[] = [
@@ -38,6 +42,17 @@ export function useUpcoming() {
     ...list('anniv').map(i => ({ key: i.id, title: i.data.title, date: i.data.yearly ? nextYearly(i.data.date, t) : i.data.date })),
   ].filter(x => x.date >= t).sort((a, b) => a.date.localeCompare(b.date))
 }
+/** 그날에 해당하는 우리 기념일: 만난 날, 주년, 100일 단위, 직접 추가한 날 */
+export function useAnnivOn() {
+  const { settings: { start }, list } = useStore()
+  return (d: string): { key: string; title: string; item?: Item<'anniv'> }[] => {
+    return [
+      ...(d === start ? [{ key: 's', title: '만난 날' }] : []),
+      ...milestones(start, d, d),
+      ...list('anniv').filter(i => i.data.yearly ? d >= i.data.date && nextYearly(i.data.date, d) === d : i.data.date === d).map(i => ({ key: i.id, title: i.data.title, item: i })),
+    ]
+  }
+}
 export const dLabel = (date: string) => { const n = diffDays(today(), date); return n === 0 ? '오늘' : n > 0 ? `D-${n}` : `D+${-n}` }
 
 function Together({ onDecorate }: { onDecorate: () => void }) {
@@ -46,6 +61,7 @@ function Together({ onDecorate }: { onDecorate: () => void }) {
   const k = Math.max(0, Math.min(1, (n - (next.n - 100)) / 100))
   return <section className="hero" data-cover={!!settings.photo || undefined}>
     {settings.photo && <Photo path={settings.photo} className="cover" alt="우리 표지 사진" />}
+    {!settings.photo && settings.theme === 'retro' && <Suspense fallback={null}><DuckBoat /></Suspense>}
     <button className="icon decorate" aria-label="첫 화면 꾸미기" onClick={onDecorate}><Paintbrush /></button>
     <p className="count">{n > 0 ? <><small>함께한 지</small><strong>{n.toLocaleString('ko-KR')}<span>일째</span></strong></> : <><small>만나는 날까지</small><strong>{1 - n}<span>일</span></strong></>}</p>
     <div className="steps" role="img" aria-label={`다음 100일까지 ${Math.round(k * 100)}%`}>{Array.from({ length: 10 }, (_, i) => <i key={i}><b style={{ width: `${Math.max(0, Math.min(1, k * 10 - i)) * 100}%` }} /></i>)}</div>
@@ -56,18 +72,21 @@ function Together({ onDecorate }: { onDecorate: () => void }) {
 function Tile({ id, wide }: { id: string; wide: boolean }) {
   const { list, me, pair, save, remove } = useStore()
   const nameOf = useName()
-  const up = useUpcoming()
+  const up = useUpcoming(), annivOn = useAnnivOn()
   const t = today()
   const latest = <T extends { data: { date: string }; createdAt: string }>(l: T[]) => [...l].sort((a, b) => (b.data.date + b.createdAt).localeCompare(a.data.date + a.createdAt))
   const lines = (l: { id: string; title: string; side?: ReactNode }[]) => <ul className="lines">{l.slice(0, 3).map(x => <li key={x.id}><span>{x.title}</span>{x.side}</li>)}</ul>
   switch (id) {
     case 'calendar': {
       const ev = list('event').filter(e => (e.data.end ?? e.data.date) >= t).sort((a, b) => a.data.date.localeCompare(b.data.date) || (a.data.time ?? '').localeCompare(b.data.time ?? ''))
+      // 일정과 우리 기념일을 가까운 순서로 함께 보여 준다. 자리가 좁아 날짜에서 해는 뺀다.
+      const when = (d: string) => d === t ? '오늘' : `${Number(d.slice(5, 7))}월 ${Number(d.slice(8))}일`
+      const soon = [...ev.map(e => ({ id: e.id, title: e.data.title, date: e.data.date <= t ? t : e.data.date })), ...up.map(u => ({ id: u.key, title: u.title, date: u.date }))].sort((a, b) => a.date.localeCompare(b.date))
       const month = t.slice(0, 7), all = list('event'), pic = all.find(e => e.data.photo && e.data.date === t)?.data.photo
       const has = (d: string) => all.filter(e => e.data.date <= d && (e.data.end ?? e.data.date) >= d)
-      if (!wide) return ev.length ? lines(ev.slice(0, 2).map(e => ({ id: e.id, title: e.data.title, side: <small>{pretty(e.data.date)}</small> }))) : <p>다가오는 일정이 없어요</p>
-      return <div className="calmini"><div className="mini" aria-hidden="true">{WEEK.map(w => <small key={w}>{w}</small>)}{monthGrid(month).map(d => { const e = has(d); return <span key={d} data-out={!d.startsWith(month) || undefined} data-today={d === t || undefined} data-date={e.some(x => x.data.isDate) || undefined}>{Number(d.slice(8))}{e[0] && <Dot who={e[0].data.who} />}</span> })}</div>
-        <div className="now" data-pic={!!pic || undefined}>{pic && <Photo path={pic} />}<small>{Number(t.slice(5, 7))}월 {WEEK[weekday(t)]}요일</small><strong>{Number(t.slice(8))}</strong><p>{ev[0] ? `${ev[0].data.date <= t ? '오늘' : pretty(ev[0].data.date)} ${ev[0].data.title}` : '다가오는 일정이 없어요'}</p></div></div>
+      if (!wide) return soon.length ? lines(soon.slice(0, 2).map(s => ({ id: s.id, title: s.title, side: <small>{when(s.date)}</small> }))) : <p>다가오는 일정이 없어요</p>
+      return <div className="calmini"><div className="mini" aria-hidden="true">{WEEK.map(w => <small key={w}>{w}</small>)}{monthGrid(month).map(d => { const e = has(d); return <span key={d} data-out={!d.startsWith(month) || undefined} data-today={d === t || undefined} data-date={e.some(x => x.data.isDate) || undefined} data-red={holidays(d).length > 0 || undefined}>{Number(d.slice(8))}{e[0] ? <Dot who={e[0].data.who} /> : annivOn(d).length > 0 && <em />}</span> })}</div>
+        <div className="now" data-pic={!!pic || undefined}>{pic && <Photo path={pic} />}<small>{Number(t.slice(5, 7))}월 {WEEK[weekday(t)]}요일</small><strong>{Number(t.slice(8))}</strong><p>{holidays(t).map(h => <span key={h}>{h}<br /></span>)}{soon[0] ? `${when(soon[0].date)} ${soon[0].title}` : '다가오는 일정이 없어요'}</p></div></div>
     }
     case 'diary': { const d = latest(list('diary'))[0]; return d ? <div className="peek">{wide && d.data.photo && <Photo path={d.data.photo} />}<div><b>{d.data.title}</b><p className="clip">{d.data.body}</p><small>{nameOf(d.author)}, {pretty(d.data.date)}</small></div></div> : <p>오늘 있었던 일을 한 줄만 적어도 좋아요</p> }
     case 'bucket': {
@@ -143,6 +162,7 @@ export function Home({ open }: { open: (e: Editing) => void }) {
     {local && <a className="notice" href="#/settings/us">체험 모드예요. 기록이 이 기기에만 저장돼요.</a>}
     <div className="mosaic">{shown.map(id => { const f = FEATURES.find(x => x.id === id)!, l = look(id); return <section key={id} className={`tile c-${l.tint}`} data-wide={l.wide || undefined}><h2><a href={`#${f.path}`}><f.icon />{l.name}</a>{!(l.wide && ACTION[id]) && <button className="quickadd" aria-label={`${FORMS[f.form].name} 바로 남기기 (${l.name})`} onClick={() => open({ kind: f.form })}><Plus /></button>}</h2><Tile id={id} wide={l.wide} />{l.wide && ACTION[id] && <button className="act" onClick={() => open({ kind: f.form })}>{ACTION[id]}</button>}</section> })}</div>
     {!shown.length && <Empty onAdd={() => setSheet('blocks')} label="블록 고르기">첫 화면이 비어 있어요. 자주 보는 것부터 놓아보세요.</Empty>}
+    {settings.theme === 'retro' && <Suspense fallback={<div className="sunset" />}><Sunset /></Suspense>}
     {sheet === 'deco' && <Decorate onClose={() => setSheet(undefined)} />}
     {sheet === 'blocks' && <Gallery onClose={() => setSheet(undefined)} />}
   </main>
@@ -216,7 +236,7 @@ export function More() {
   </Page>
 }
 
-const THEMES = [['sea', '맑은 날'], ['meadow', '풀밭'], ['plum', '복숭아'], ['paper', '흰 종이'], ['night', '밤']]
+const THEMES = [['sea', '맑은 날'], ['meadow', '풀밭'], ['plum', '복숭아'], ['paper', '흰 종이'], ['night', '밤'], ['retro', '레트로 웹']]
 
 const usePut = () => { const { settings, save } = useStore(); return (x: Partial<typeof settings>) => save('settings', { ...settings, ...x }, 'settings') }
 
@@ -229,7 +249,7 @@ export function Settings() {
     <nav className="sets" aria-label="화면">{row('/settings/theme', Palette, '색', THEMES.find(t => t[0] === settings.theme)?.[1])}{row('/settings/blocks', LayoutGrid, '블록 순서', `${settings.tiles.length - settings.hidden.length}개 보임`)}</nav>
     <nav className="sets" aria-label="기록">{row('/more', BookOpen, '모든 기록')}{row('/recap', Sparkles, '올해 돌아보기')}</nav>
     {signOut && <div className="sets"><button className="set" onClick={signOut}><span className="badge"><LogOut /></span><b>로그아웃</b></button></div>}
-    <p className="credit">글꼴 IBM Plex Sans KR (OFL), 세계 지도 Natural Earth, 한국 지도 <a href="https://mapsvg.com/maps/south-korea" target="_blank" rel="noopener noreferrer">MapSVG</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>, 색 변경)</p>
+    <p className="credit">글꼴 IBM Plex Sans KR, Galmuri (OFL), 세계 지도 Natural Earth, 한국 지도 <a href="https://mapsvg.com/maps/south-korea" target="_blank" rel="noopener noreferrer">MapSVG</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>, 색 변경)</p>
   </Page>
 }
 
@@ -256,7 +276,7 @@ export function SettingsUs() {
 export function SettingsTheme() {
   const { settings } = useStore(); const put = usePut()
   return <Page title="색"><p className="lead">두 사람 화면에 똑같이 적용돼요.</p>
-    <div className="themes">{THEMES.map(([id, n]) => <button key={id} data-theme={id} aria-pressed={settings.theme === id} onClick={() => void put({ theme: id })}><i /><i /><i />{n}</button>)}</div></Page>
+    <div className="themes">{THEMES.map(([id, n]) => <button key={id} data-theme={id} aria-pressed={settings.theme === id} onClick={() => void put({ theme: id })}><span><i /><i /><i /></span>{n}</button>)}</div></Page>
 }
 
 export function SettingsBlocks() {

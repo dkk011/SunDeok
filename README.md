@@ -49,3 +49,5 @@ npm run dev
 - 화면: `src/features/`
 - 색과 모양: `src/styles.css`
 - 저장과 동기화: `src/backend.ts`, `src/store.tsx`
+- 공휴일: `src/holidays.ts`. 임시공휴일과 선거일은 발표되면 `EXTRA`에 한 줄 더합니다.
+- 레트로 웹 테마: `src/retro.css`, 도트 그림은 `scripts/retro.mjs`를 고친 뒤 `npm run retro`

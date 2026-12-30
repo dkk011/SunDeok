@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { Check, ChevronLeft, ChevronRight, ExternalLink, Plus } from 'lucide-react'
 import { useStore } from '../store'
-import { Dot, Empty, Page, Stars, safeLink, useName, type Editing } from '../ui'
+import { Dot, Empty, Page, Sheet, Stars, safeLink, useName, type Editing } from '../ui'
 import { Photo } from '../photos'
-import { addDays, dayCount, diffDays, pretty, shiftMonth, today, WEEK, weekday } from '../dates'
+import { addDays, dayCount, diffDays, milestones, moment, nextYearly, pretty, shiftMonth, today, WEEK, weekday } from '../dates'
 import { FORMS, type FormKind } from '../schema'
-import { dLabel, useUpcoming } from './main'
+import { dLabel } from './main'
 import { regionName } from '../regions'
-import type { Slot } from '../types'
+import type { Item, Slot } from '../types'
 
 type P = { open: (e: Editing) => void }
 const Add = ({ kind, open }: P & { kind: FormKind }) => <button className="icon fill" aria-label={`${FORMS[kind].name} 추가`} onClick={() => open({ kind })}><Plus /></button>
@@ -84,17 +84,32 @@ export function Money({ open }: P) {
 }
 
 export function Anniv({ open }: P) {
-  const { list, settings } = useStore(); const up = useUpcoming(); const t = today(); const items = list('anniv')
-  const past = items.filter(i => !i.data.yearly && i.data.date < t)
-  const row = (key: string, title: string, date: string) => { const item = items.find(i => i.id === key); const inner = <><span className="grow"><b>{title}</b><small>{pretty(date)} {WEEK[weekday(date)]}요일</small></span><b className="num">{dLabel(date)}</b></>; return item ? <button className="row" key={key} onClick={() => open({ kind: 'anniv', item })}>{inner}</button> : <div className="row" key={key}>{inner}</div> }
-  return <Page title="기념일" action={<Add kind="anniv" open={open} />}><p className="lead">{pretty(settings.start)}부터 {dayCount(settings.start, t)}일째</p>
-    {up.map(u => row(u.key, u.title, u.date))}{past.length > 0 && <h2 className="month">지나간 날</h2>}{past.map(i => row(i.id, i.data.title, i.data.date))}</Page>
+  const { list, settings: { start } } = useStore(); const t = today(); const items = list('anniv')
+  const [years, setYears] = useState(1)
+  // 100일 단위와 주년은 만난 날에서 저절로 생긴다. 앞으로 1년치를 먼저 보여 주고 원하면 더 펼친다.
+  const mine = items.filter(i => i.data.yearly || i.data.date >= t).map(i => ({ key: i.id, title: i.data.title, date: i.data.yearly ? nextYearly(i.data.date, t) : i.data.date }))
+  const soon = [...milestones(start, t, addDays(t, years * 365)), ...mine].sort((a, b) => a.date.localeCompare(b.date))
+  const past = [...(start < t ? milestones(start, start, addDays(t, -1)) : []), ...items.filter(i => !i.data.yearly && i.data.date < t).map(i => ({ key: i.id, title: i.data.title, date: i.data.date }))].sort((a, b) => b.date.localeCompare(a.date))
+  const row = ({ key, title, date }: { key: string; title: string; date: string }) => { const item = items.find(i => i.id === key); const inner = <><span className="grow"><b>{title}</b><small>{pretty(date)} {WEEK[weekday(date)]}요일</small></span><b className="num">{dLabel(date)}</b></>; return item ? <button className="row" key={key} onClick={() => open({ kind: 'anniv', item })}>{inner}</button> : <div className="row" key={key}>{inner}</div> }
+  return <Page title="기념일" action={<Add kind="anniv" open={open} />}><p className="lead">{pretty(start)}부터 {dayCount(start, t)}일째. 100일 단위와 주년은 저절로 채워져요.</p>
+    {soon.map(row)}<button className="link" onClick={() => setYears(y => y + 1)}>1년치 더 보기</button>{past.length > 0 && <h2 className="month">지나간 날</h2>}{past.map(row)}</Page>
 }
 
 export function Note({ open }: P) {
-  const l = [...useStore().list('note')].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-  return <Page title="메모" action={<Add kind="note" open={open} />}><div className="notes">{l.map(i => <button key={i.id} onClick={() => open({ kind: 'note', item: i })}><b>{i.data.title}</b><p>{i.data.body}</p></button>)}</div>
-    {!l.length && <Empty onAdd={() => open({ kind: 'note' })} label="메모 쓰기">약속, 선물 후보, 뭐든 자유롭게 적어요.</Empty>}</Page>
+  const nameOf = useName(); const [view, setView] = useState<string>()
+  const l = [...useStore().list('note')].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)); const cur = l.find(i => i.id === view)
+  return <Page title="메모" action={<Add kind="note" open={open} />}><div className="notes">{l.map(i => <button key={i.id} onClick={() => setView(i.id)}><b>{i.data.title}</b><p>{i.data.body}</p><small><Dot who={i.author} />{nameOf(i.author)}, {moment(i.createdAt)}</small></button>)}</div>
+    {!l.length && <Empty onAdd={() => open({ kind: 'note' })} label="메모 쓰기">약속, 선물 후보, 뭐든 자유롭게 적어요.</Empty>}
+    {cur && <NoteSheet item={cur} onClose={() => setView(undefined)} onEdit={() => { setView(undefined); open({ kind: 'note', item: cur }) }} />}</Page>
+}
+
+function NoteSheet({ item: i, onClose, onEdit }: { item: Item<'note'>; onClose: () => void; onEdit: () => void }) {
+  const nameOf = useName()
+  // 새로 저장할 때도 폰과 서버의 시계 차이로 두 시각이 조금 다를 수 있어 1분 넘게 벌어졌을 때만 고친 것으로 본다.
+  const edited = Date.parse(i.updatedAt) - Date.parse(i.createdAt) > 60000
+  return <Sheet title={i.data.title} onClose={onClose} action={<button className="btn" onClick={onEdit}>수정</button>}>
+    {i.data.body && <p className="memo">{i.data.body}</p>}
+    <p className="hint memo-info"><Dot who={i.author} />{nameOf(i.author)}, {moment(i.createdAt)}에 남겼어요{edited && <><br />{moment(i.updatedAt)}에 고쳤어요</>}</p></Sheet>
 }
 
 export function Recap() {

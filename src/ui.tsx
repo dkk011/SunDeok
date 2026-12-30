@@ -19,7 +19,7 @@ export function Page({ title, action, children, back = true }: { title: string; 
   </main>
 }
 
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Sheet({ title, action, onClose, children }: { title: string; action?: ReactNode; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const d = ref.current!
@@ -30,7 +30,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   return <dialog ref={ref} className="sheet" aria-label={title} onCancel={e => { e.preventDefault(); onClose() }}
     onClick={e => { if (e.target === ref.current) onClose() }}>
     <div className="sheet-in">
-      <header><h2>{title}</h2><button className="icon" aria-label="닫기" onClick={onClose}><X /></button></header>
+      <header><h2>{title}</h2><div className="acts">{action}<button className="icon" aria-label="닫기" onClick={onClose}><X /></button></div></header>
       {children}
     </div>
   </dialog>

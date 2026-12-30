@@ -100,9 +100,9 @@ export function StoreProvider({ backend, me, setMe, local, signOut, children }: 
   }, [items, me, setMe, local, signOut, ready, save, remove, toast, backend])
 
   useEffect(() => {
-    const root = document.documentElement
+    const root = document.documentElement, css = getComputedStyle(root)
     root.dataset.theme = value.settings.theme
-    document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(root).getPropertyValue('--bg').trim())
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', (css.getPropertyValue('--bar') || css.getPropertyValue('--bg')).trim())
   }, [value.settings.theme])
 
   return <Ctx.Provider value={value}>
