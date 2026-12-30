@@ -12,7 +12,9 @@ export interface DataMap {
   bucket: { title: string; done?: boolean; doneDate?: string }
   place: { region: string; title: string; /** 가보고 싶은 곳. 아직 안 갔으므로 날짜가 없다 */ wish?: boolean; date?: string; memo?: string; photo?: string }
   photo: { photo: string; date: string; caption?: string }
-  diary: { title: string; date: string; body: string; photo?: string }
+  diary: { title: string; date: string; body: string; /** 대표 사진. 항상 photos의 첫 장이다 */ photo?: string; /** 사진 전체. 예전 일기에는 없다 */ photos?: string[] }
+  /** 데이트 경로에서 들를 곳 하나 */
+  stop: { title: string; date: string; time?: string; link?: string; memo?: string; order?: number; done?: boolean }
   culture: { title: string; type: string; date: string; rating: number; memo?: string }
   habit: { title: string }
   habitlog: { habit: string; date: string; /** 못 한 날. 없으면 해낸 날 */ failed?: boolean }

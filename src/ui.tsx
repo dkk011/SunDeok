@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Camera, Check, ChevronLeft, Star, X } from 'lucide-react'
-import { useStore } from './store'
+import { ArrowLeft, Camera, Check, ChevronLeft, Star, X } from 'lucide-react'
+import { photosIn, useStore } from './store'
 import { Photo, shrink } from './photos'
 import { FORMS, type Field, type FormKind } from './schema'
 import { COUNTRIES, KOREA, SEOUL } from './regions'
@@ -78,7 +78,7 @@ export function EntrySheet({ edit, onClose }: { edit: Editing; onClose: () => vo
   const [d, setD] = useState<Draft>(() => {
     const base: Draft = {}
     // 날짜 없이 저장된 가보고 싶은 곳을 다녀온 곳으로 바꿀 때는 오늘을 채워 둔다.
-    if (edit.item) return { ...(all.some(f => f.key === 'date' && f.required) && { date: today() }), ...edit.item.data }
+    if (edit.item) return { ...(all.some(f => f.key === 'date' && f.required) && { date: today() }), ...edit.item.data, ...(edit.item.kind === 'diary' && { photos: photosIn(edit.item.data) }) }
     for (const f of all) {
       if (f.type === 'date' && f.required) base[f.key] = today()
       if (f.type === 'who') base[f.key] = 'both'
@@ -99,6 +99,7 @@ export function EntrySheet({ edit, onClose }: { edit: Editing; onClose: () => vo
   async function submit() {
     const out: Draft = {}
     for (const f of fields) {
+      if (f.type === 'photos') continue
       let v = d[f.key]
       if (typeof v === 'string') v = v.trim()
       const blank = v === undefined || v === '' || (f.type === 'money' && !(Number(v) > 0))
@@ -108,17 +109,23 @@ export function EntrySheet({ edit, onClose }: { edit: Editing; onClose: () => vo
     }
     if (out.end && (out.end as string) < (out.date as string)) return setErr('끝나는 날이 시작하는 날보다 빨라요.')
     setBusy(true); setErr('')
-    let uploaded: string | undefined
-    if (file) {
-      try { uploaded = await backend.putPhoto(await shrink(file)); out.photo = uploaded }
-      catch (e) { console.error(e); setBusy(false); return setErr('사진을 올리지 못했어요. 다른 사진을 고르거나 다시 시도해 주세요.') }
+    const uploaded: string[] = []
+    const put1 = async (f: File) => { const path = await backend.putPhoto(await shrink(f)); uploaded.push(path); return path }
+    const many = fields.some(f => f.type === 'photos') ? (d.photos as (string | File)[] | undefined) ?? [] : []
+    if (file || many.length) {
+      try {
+        if (file) out.photo = await put1(file)
+        const paths: string[] = []
+        for (const p of many) paths.push(typeof p === 'string' ? p : await put1(p))
+        if (paths.length) { out.photos = paths; out.photo = paths[0] }
+      } catch (e) { console.error(e); uploaded.forEach(p => backend.dropPhoto(p).catch(console.error)); setBusy(false); return setErr('사진을 올리지 못했어요. 다른 사진을 고르거나 다시 시도해 주세요.') }
     }
     const kept = { ...(edit.item?.data ?? {}), ...edit.preset } as Draft
-    for (const f of all) delete kept[f.key]
+    for (const f of all) { delete kept[f.key]; if (f.type === 'photos') delete kept.photo }
     const ok = await save(edit.kind, { ...kept, ...out } as unknown as DataMap[FormKind], edit.item?.id)
     setBusy(false)
     if (ok) onClose()
-    else if (uploaded) backend.dropPhoto(uploaded).catch(console.error)
+    else uploaded.forEach(p => backend.dropPhoto(p).catch(console.error))
   }
   return <Sheet title={edit.item ? `${name} 고치기` : `${name} 남기기`} onClose={onClose}>
     <form onSubmit={e => { e.preventDefault(); void submit() }} noValidate>
@@ -147,6 +154,7 @@ function FieldRow({ f, v, put, file, setFile }: { f: Field; v: unknown; put: (v:
   </div>
   if (f.type === 'toggle') return <label className="field toggle"><span>{f.label}</span><input type="checkbox" role="switch" checked={!!v} onChange={e => put(e.target.checked || undefined)} /></label>
   if (f.type === 'photo') return <PhotoField f={f} path={s} file={file} setFile={setFile} clear={() => { setFile(undefined); put(undefined) }} />
+  if (f.type === 'photos') return <PhotosField f={f} list={(v as (string | File)[] | undefined) ?? []} put={put} />
   const body = (() => {
     switch (f.type) {
       case 'textarea': return <textarea id={id} rows={4} value={s} onChange={e => put(e.target.value)} />
@@ -167,6 +175,25 @@ function FieldRow({ f, v, put, file, setFile }: { f: Field; v: unknown; put: (v:
     }
   })()
   return <div className="field"><label htmlFor={id}>{f.label}{f.hint && <small>{f.hint}</small>}</label>{body}</div>
+}
+
+/** 고른 파일의 미리보기 */
+function Picked({ file, alt }: { file: File; alt: string }) {
+  const [src, setSrc] = useState<string>()
+  useEffect(() => { const u = URL.createObjectURL(file); setSrc(u); return () => URL.revokeObjectURL(u) }, [file])
+  return <img className="photo" src={src} alt={alt} />
+}
+const MAX_PHOTOS = 10
+/** 사진 여러 장. 저장된 사진은 경로로, 새로 고른 사진은 파일로 들고 있다가 저장할 때 올린다. */
+function PhotosField({ f, list, put }: { f: Field; list: (string | File)[]; put: (v: unknown) => void }) {
+  const { toast } = useStore()
+  const add = (files: File[]) => { if (list.length + files.length > MAX_PHOTOS) toast(`사진은 ${MAX_PHOTOS}장까지 넣을 수 있어요.`); put([...list, ...files].slice(0, MAX_PHOTOS)) }
+  return <div className="field"><span className="label">{f.label}{f.hint && <small>{f.hint}</small>}</span>
+    <ul className="photos">{list.map((p, i) => <li key={typeof p === 'string' ? p : `${p.name}-${p.lastModified}-${i}`}>
+      {typeof p === 'string' ? <Photo path={p} alt={`${i + 1}번째 사진`} /> : <Picked file={p} alt={`${i + 1}번째 사진`} />}
+      {i === 0 ? <b>대표</b> : <button type="button" className="ahead" aria-label={`${i + 1}번째 사진 앞으로`} onClick={() => { const n = [...list]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; put(n) }}><ArrowLeft /></button>}
+      <button type="button" className="drop" aria-label={`${i + 1}번째 사진 빼기`} onClick={() => put(list.filter((_, k) => k !== i))}><X /></button></li>)}
+      {list.length < MAX_PHOTOS && <li className="more"><label><Camera />{list.length ? '더 넣기' : '사진 고르기'}<input type="file" accept="image/*" multiple aria-label="사진 고르기" onChange={e => { add([...e.target.files ?? []]); e.target.value = '' }} /></label></li>}</ul></div>
 }
 
 function PhotoField({ f, path, file, setFile, clear }: { f: Field; path: string; file?: File; setFile: (f?: File) => void; clear: () => void }) {

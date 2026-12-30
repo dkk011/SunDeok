@@ -9,6 +9,9 @@ import { Calendar } from './features/calendar'
 import { Splash } from './splash'
 import { ViewSheet } from './features/view'
 import { Album, Anniv, Bucket, Culture, Diary, Food, Habit, Money, Note, Recap } from './features/lists'
+import { Course } from './features/course'
+import { SettingsPush } from './features/push'
+import { pushOff } from './push'
 const Maps = lazy(() => import('./features/maps'))
 
 export function App() {
@@ -42,7 +45,8 @@ function Remote() {
     })
     return () => { live = false }
   }, [db, uid, attempt])
-  const signOut = () => void db.auth.signOut({ scope: 'local' })
+  // 로그아웃한 폰으로는 알림이 가지 않게 먼저 끊는다.
+  const signOut = () => void pushOff().catch(console.error).then(() => db.auth.signOut({ scope: 'local' }))
 
   if (session === undefined) return <Splash />
   if (!session) return <Login />
@@ -84,6 +88,8 @@ function Shell() {
   }, [])
   const p = { open: setEdit }
   const screen = (() => {
+    const course = path.match(/^\/course(?:\/(\d{4}-\d{2}-\d{2}))?$/)
+    if (course) return <Course key={path} date={course[1]} {...p} />
     switch (path) {
       case '/': return <Home {...p} />
       case '/calendar': return <Calendar {...p} />
@@ -91,6 +97,7 @@ function Shell() {
       case '/news': return <News />
       case '/settings': return <Settings />
       case '/settings/us': return <SettingsUs />
+      case '/settings/push': return <SettingsPush />
       case '/settings/theme': return <SettingsTheme />
       case '/settings/blocks': return <SettingsBlocks />
       case '/diary': return <Diary {...p} />

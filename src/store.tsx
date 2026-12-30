@@ -3,8 +3,9 @@ import type { Backend } from './backend'
 import type { DataMap, Item, Kind, Slot } from './types'
 import { today } from './dates'
 import { Splash } from './splash'
+import { notifyPartner, pushKeep } from './push'
 
-export const TILES = ['calendar', 'diary', 'bucket', 'album', 'map', 'world', 'culture', 'food', 'habit', 'money', 'anniv', 'note']
+export const TILES = ['calendar', 'course', 'diary', 'bucket', 'album', 'map', 'world', 'culture', 'food', 'habit', 'money', 'anniv', 'note']
 export const DEFAULTS: DataMap['settings'] = { nameA: '나', nameB: '너', start: '', theme: 'sea', tiles: TILES, hidden: [] }
 
 interface Store {
@@ -20,7 +21,11 @@ interface Store {
 const Ctx = createContext<Store | null>(null)
 export const useStore = () => { const s = useContext(Ctx); if (!s) throw new Error('Store가 없습니다'); return s }
 
-const photoOf = (i?: Item) => (i && 'photo' in i.data ? i.data.photo : undefined)
+/** 일기에 넣은 사진 전체. photos가 없는 예전 일기는 사진 한 장으로 본다. */
+export const photosIn = (d: { photo?: string; photos?: string[] }) => d.photos ?? (d.photo ? [d.photo] : [])
+const photosOf = (i?: Item) => (i && 'photo' in i.data ? photosIn(i.data) : [])
+/** 새로 생긴 블록은 목록 끝이 아니라 원래 앞에 오는 블록 바로 뒤에 끼워 넣는다. */
+const withNew = (tiles: string[]) => TILES.reduce((l, t, i) => l.includes(t) ? l : l.toSpliced(l.indexOf(TILES[i - 1]) + 1, 0, t), tiles.filter(t => TILES.includes(t)))
 
 export function StoreProvider({ backend, me, setMe, local, signOut, children }: {
   backend: Backend; me: Slot; setMe?: (s: Slot) => void; local: boolean; signOut?: () => void; children: ReactNode
@@ -54,6 +59,8 @@ export function StoreProvider({ backend, me, setMe, local, signOut, children }: 
     return () => { off(); document.removeEventListener('visibilitychange', wake) }
   }, [backend, apply, reload])
 
+  useEffect(() => { pushKeep(me).catch(console.error) }, [me])
+
   const save = useCallback(async <K extends Kind>(kind: K, data: DataMap[K], id: string = crypto.randomUUID()) => {
     const old = ref.current.get(id)
     const now = new Date().toISOString()
@@ -61,8 +68,9 @@ export function StoreProvider({ backend, me, setMe, local, signOut, children }: 
     apply(m => m.set(id, item))
     try {
       await backend.save(item)
-      const before = photoOf(old)
-      if (before && before !== photoOf(item)) backend.dropPhoto(before).catch(console.error)
+      const keep = photosOf(item)
+      for (const p of photosOf(old)) if (!keep.includes(p)) backend.dropPhoto(p).catch(console.error)
+      if (!old && kind !== 'settings' && kind !== 'habitlog') notifyPartner(id)
       return true
     } catch (e) {
       console.error(e)
@@ -76,8 +84,7 @@ export function StoreProvider({ backend, me, setMe, local, signOut, children }: 
     apply(m => m.delete(item.id))
     try {
       await backend.remove(item.id)
-      const p = photoOf(item)
-      if (p) backend.dropPhoto(p).catch(console.error)
+      for (const p of photosOf(item)) backend.dropPhoto(p).catch(console.error)
       return true
     } catch (e) {
       console.error(e)
@@ -93,7 +100,7 @@ export function StoreProvider({ backend, me, setMe, local, signOut, children }: 
     const saved = (by.get('settings')?.[0] as Item<'settings'> | undefined)?.data
     const settings = { ...DEFAULTS, start: today(), ...saved }
     if (settings.theme === 'forest') settings.theme = DEFAULTS.theme // 예전 디자인의 기본색. 저장된 값도 새 기본색으로 잇는다.
-    settings.tiles = [...settings.tiles.filter(t => TILES.includes(t)), ...TILES.filter(t => !settings.tiles.includes(t))]
+    settings.tiles = withNew(settings.tiles)
     return {
       me, pair: me === 'a' ? ['a', 'b'] : ['b', 'a'], setMe, local, signOut, ready, settings, save, remove, toast, backend,
       list: <K extends Kind>(k: K) => (by.get(k) ?? []) as unknown as Item<K>[],

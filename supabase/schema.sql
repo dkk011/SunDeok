@@ -50,3 +50,18 @@ do $$ begin
     alter publication supabase_realtime add table public.items;
   end if;
 end $$;
+
+-- 푸시 알림을 받을 폰. 두 사람만 읽고 쓸 수 있다.
+create table if not exists public.push_subs (
+  endpoint text primary key check (endpoint like 'https://%'),
+  slot text not null check (slot in ('a', 'b')),
+  p256dh text not null,
+  auth text not null,
+  created_at timestamptz not null default now()
+);
+alter table public.push_subs enable row level security;
+revoke all on public.push_subs from anon, authenticated;
+grant select, insert, update, delete on public.push_subs to authenticated;
+drop policy if exists "couple push" on public.push_subs;
+create policy "couple push" on public.push_subs for all to authenticated
+  using ((select public.is_member())) with check ((select public.is_member()));

@@ -27,4 +27,8 @@ await as('authenticated', id(1), `insert into storage.objects(bucket_id,name) va
 assert.equal((await as('authenticated', id(2), 'select * from storage.objects')).length, 1)
 assert.equal((await as('authenticated', id(3), 'select * from storage.objects')).length, 0)
 assert.equal((await as('anon', '', 'select * from storage.objects')).length, 0)
+const sub = (n, slot) => `insert into public.push_subs(endpoint,slot,p256dh,auth) values('https://p/${n}','${slot}','k','s')`
+await as('authenticated', id(1), sub(1, 'a')); assert.equal((await as('authenticated', id(2), 'select * from public.push_subs')).length, 1)
+assert.equal((await as('authenticated', id(3), 'select * from public.push_subs')).length, 0)
+await assert.rejects(as('authenticated', id(3), sub(3, 'a'))); await assert.rejects(as('anon', '', 'select * from public.push_subs'))
 console.log('접근 제한: 통과')

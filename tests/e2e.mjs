@@ -75,6 +75,47 @@ for (const [name, engine, opts] of phones) {
   await sheet.getByRole('button', { name: '수정', exact: true }).click(); await p.getByRole('heading', { name: '메모 고치기' }).waitFor(); assert.equal(await sheet.count(), 1)
   await p.fill('#f-body', '늦으면 10분 전에 연락하기'); await p.getByRole('button', { name: '저장', exact: true }).click(); await sheet.waitFor({ state: 'detached' })
   await memo.click(); await sheet.getByText('늦으면 10분 전에 연락하기').waitFor(); await p.getByRole('button', { name: '닫기' }).click(); await sheet.waitFor({ state: 'detached' })
+  // 일기 사진 여러 장: 첫 장이 대표이고, 순서를 바꾸거나 뺄 수 있다. 읽을 때는 옆으로 넘긴다.
+  const color = async (name, background) => ({ name, mimeType: 'image/png', buffer: await sharp({ create: { width: 900, height: 700, channels: 3, background } }).png().toBuffer() })
+  done = await add('/diary', '일기', { title: '사진 많은 날', body: '세 장을 남겼다.' })
+  await p.setInputFiles('.photos input', [await color('r.png', '#d04040'), await color('g.png', '#40a060'), await color('b.png', '#4060d0')]); assert.equal(await p.locator('.photos li:not(.more)').count(), 3)
+  await p.getByRole('button', { name: '2번째 사진 앞으로' }).click(); await shot('photos-form'); await done()
+  const many = p.locator('.entry', { hasText: '사진 많은 날' }); await many.getByText('사진 3장').waitFor()
+  const tone = loc => loc.evaluate(async i => { await i.decode(); const c = document.createElement('canvas').getContext('2d'); c.drawImage(i, 0, 0, 1, 1); const [r, g, b] = c.getImageData(0, 0, 1, 1).data; return r > g && r > b ? 'red' : g > b ? 'green' : 'blue' })
+  assert.equal(await tone(many.locator('img')), 'green', '대표 사진이 첫 장이 아님')
+  await many.click(); const nth = p.locator('.slides > .nth'); await p.locator('.slides img').first().waitFor(); assert.equal(await nth.innerText(), '1 / 3'); await shot('slides')
+  await p.locator('.slide-row').evaluate(r => r.scrollTo({ left: r.clientWidth, behavior: 'instant' })); await p.locator('.slides > .nth', { hasText: '2 / 3' }).waitFor()
+  await p.getByRole('button', { name: '2번째 사진 크게 보기' }).click(); const big = p.locator('.lightbox'); await big.locator('.nth', { hasText: '2 / 3' }).waitFor()
+  const flick = async dx => { await p.mouse.move(200, 400); await p.mouse.down(); await p.mouse.move(200 + dx, 404, { steps: 4 }); await p.mouse.up() }
+  await flick(-120); await big.locator('.nth', { hasText: '3 / 3' }).waitFor(); await flick(-120); assert.equal(await big.locator('.nth').innerText(), '3 / 3'); assert.equal(await tone(big.locator('img')), 'blue')
+  await p.getByRole('button', { name: '사진 닫기' }).click(); await p.locator('.slides > .nth', { hasText: '3 / 3' }).waitFor()
+  await sheet.getByRole('button', { name: '수정', exact: true }).click(); await p.getByRole('button', { name: '1번째 사진 빼기' }).click(); await p.getByRole('button', { name: '저장', exact: true }).click(); await sheet.waitFor({ state: 'detached' }); await many.getByText('사진 2장').waitFor(); assert.equal(await tone(many.locator('img')), 'red')
+  // 뺀 사진은 저장소에서도 지워진다. 앨범, 지도, 일기에 남은 사진만 있어야 한다.
+  await p.waitForTimeout(300); assert.equal(await p.evaluate(() => new Promise(ok => { const q = indexedDB.open('sundeok-photos'); q.onsuccess = () => { const g = q.result.transaction('photos').objectStore('photos').count(); g.onsuccess = () => { q.result.close(); ok(g.result) } } })), 4)
+  // 예전 일기의 사진 한 장도 그대로 보이고, 고쳐도 남는다.
+  await p.evaluate(() => new Promise(ok => { const q = indexedDB.open('sundeok-items'); q.onsuccess = () => { const s = q.result.transaction('items', 'readwrite').objectStore('items'), g = s.getAll(); g.onsuccess = () => { const d = g.result.find(i => i.data.title === '사진 많은 날'); d.data = { ...d.data }; delete d.data.photos; const w = s.put(d, d.id); w.onsuccess = () => { q.result.close(); ok() } } } }))
+  await p.waitForTimeout(200); await p.reload(); await many.click(); await p.getByRole('button', { name: '사진 크게 보기', exact: true }).waitFor(); assert.equal(await nth.count(), 0); await sheet.getByRole('button', { name: '수정', exact: true }).click(); assert.equal(await p.locator('.photos li:not(.more)').count(), 1); await p.getByRole('button', { name: '저장', exact: true }).click(); await sheet.waitFor({ state: 'detached' }); assert.equal(await tone(many.locator('img')), 'red')
+  await many.click(); await sheet.getByRole('button', { name: '수정', exact: true }).click(); await p.getByRole('button', { name: '삭제', exact: true }).click(); await p.getByRole('button', { name: /한 번 더/ }).click(); await many.waitFor({ state: 'detached' }); await p.waitForTimeout(300)
+  // 데이트 경로: 순서대로 적고, 바꾸고, 다녀온 곳을 체크한다.
+  for (const [title, time] of [['서점', '13:00'], ['전시', '15:00'], ['저녁', '18:30']]) await (await add('/course', '들를 곳', { title, time }))()
+  const stops = () => p.locator('.course b').allInnerTexts(); assert.deepEqual(await stops(), ['서점', '전시', '저녁'])
+  await p.getByRole('button', { name: '순서 바꾸기' }).click(); await p.getByRole('button', { name: '저녁 위로' }).click(); assert.deepEqual(await stops(), ['서점', '저녁', '전시']); await p.getByRole('button', { name: '다 바꿨어요' }).click()
+  await (await add('/course', '들를 곳', { title: '산책' }))(); assert.deepEqual(await stops(), ['서점', '저녁', '전시', '산책'])
+  await p.getByRole('button', { name: '서점 다녀왔어요' }).click(); await p.getByText('4곳 중 1곳 다녀왔어요').waitFor(); await shot('course')
+  await p.waitForTimeout(300); await p.reload(); await p.getByText('4곳 중 1곳 다녀왔어요').waitFor(); assert.deepEqual(await stops(), ['서점', '저녁', '전시', '산책'])
+  await p.getByRole('button', { name: '다음 날' }).click(); await p.getByText('갈 곳을 순서대로 적고').waitFor()
+  await visit('/calendar'); await p.locator('a.row', { hasText: '데이트 경로' }).getByText('1 / 4').waitFor()
+  // 홈 카드의 한가운데를 눌러도 그 화면으로 간다. 안쪽 체크 버튼은 그대로 동작한다.
+  await visit('/'); await p.locator('.tile .korea path').first().waitFor(); const cards = await p.locator('.tile h2 a').evaluateAll(l => l.map(a => a.getAttribute('href'))); assert.equal(cards.length, 13)
+  for (const href of cards) {
+    await visit('/'); const card = p.locator('.tile', { has: p.locator(`h2 a[href="${href}"]`) }); await card.scrollIntoViewIfNeeded(); await p.waitForTimeout(120)
+    // 카드 안에서 버튼이 아닌 자리를 고르게 눌러 본다.
+    const miss = await card.evaluate((c, href) => { const r = c.getBoundingClientRect(), bad = []; for (const fx of [.12, .3, .5, .7, .88]) for (const fy of [.1, .3, .5, .7, .92]) { const x = r.left + r.width * fx, y = r.top + r.height * fy; if (y < 0 || y > innerHeight) continue; const e = document.elementFromPoint(x, y); if (e && c.contains(e) && !e.closest('button') && e.closest('a')?.getAttribute('href') !== href) bad.push(e.className || e.tagName) } return bad }, href)
+    assert.deepEqual(miss, [], `${href} 카드에 눌리지 않는 자리가 있음`)
+  }
+  for (const [sel, to] of [['.now', '#/calendar'], ['.pair figure', '#/album'], ['.peek', '#/diary']]) { await visit('/'); const b = await p.locator(`.tile ${sel}`).first().boundingBox(); await p.locator(`.tile ${sel}`).first().scrollIntoViewIfNeeded(); const at = await p.locator(`.tile ${sel}`).first().boundingBox(); assert.ok(b); await p.mouse.click(at.x + at.width / 2, at.y + at.height / 2); await p.waitForTimeout(200); assert.equal(await p.evaluate(() => location.hash), to) }
+  await visit('/'); await p.locator('.tile').getByRole('button', { name: '저녁 다녀왔어요' }).click(); await p.getByText('4곳 중 2곳 다녀왔어요').waitFor(); assert.equal(await p.evaluate(() => location.hash), '#/'); await shot('home-course')
+  await visit('/settings/push'); await p.getByText('체험 모드에서는 알림을 쓸 수 없어요').waitFor(); assert.ok(await p.getByRole('switch').isDisabled()); await shot('push')
   await visit('/calendar'); await p.getByRole('button', { name: '이 날 일정 추가' }).click(); await p.fill('#f-title', '저녁 약속'); await p.getByRole('switch', { name: '데이트하는 날' }).check(); await shot('form'); await p.getByRole('button', { name: '저장', exact: true }).click(); await p.locator('.sheet').waitFor({ state: 'detached' }); await shot('calendar')
   // 공휴일과 우리 기념일은 따로 적지 않아도 달력에 뜬다.
   const toMonth = async m => { for (let i = 0; i < 12 && await p.locator('.bar h1').innerText() !== m; i++) await p.getByRole('button', { name: '다음 달' }).click(); assert.equal(await p.locator('.bar h1').innerText(), m) }

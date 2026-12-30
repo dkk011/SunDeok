@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ArrowDown, ArrowUp, Check, ChevronLeft, ChevronRight, ExternalLink, Plus, X } from 'lucide-react'
-import { useStore } from '../store'
+import { photosIn, useStore } from '../store'
 import { Dot, Empty, HabitCheck, Page, Sheet, Stars, safeLink, useHabits, useName, usePlaces, type Editing } from '../ui'
 import { Photo } from '../photos'
 import { addDays, dayCount, diffDays, milestones, moment, nextYearly, pretty, shiftMonth, today, WEEK, weekday } from '../dates'
@@ -17,7 +17,7 @@ const won = (n: number) => `${n.toLocaleString('ko-KR')}원`
 export function Diary({ open }: P) {
   const nameOf = useName(); const l = newest(useStore().list('diary'))
   return <Page title="일기" action={<Add kind="diary" open={open} />}>
-    {l.map(i => <button className={`entry by-${i.author}`} key={i.id} onClick={() => open({ kind: 'diary', item: i })}><small><Dot who={i.author} />{nameOf(i.author)}, {pretty(i.data.date)} {WEEK[weekday(i.data.date)]}요일</small><h2>{i.data.title}</h2>{i.data.photo && <Photo path={i.data.photo} />}<p>{i.data.body}</p></button>)}
+    {l.map(i => <button className={`entry by-${i.author}`} key={i.id} onClick={() => open({ kind: 'diary', item: i })}><small><Dot who={i.author} />{nameOf(i.author)}, {pretty(i.data.date)} {WEEK[weekday(i.data.date)]}요일</small><h2>{i.data.title}</h2>{i.data.photo && <span className="lead-photo"><Photo path={i.data.photo} />{photosIn(i.data).length > 1 && <em className="nth">사진 {photosIn(i.data).length}장</em>}</span>}<p>{i.data.body}</p></button>)}
     {!l.length && <Empty onAdd={() => open({ kind: 'diary' })} label="일기 쓰기">서로의 하루를 여기에 모아요.</Empty>}</Page>
 }
 

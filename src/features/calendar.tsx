@@ -6,6 +6,7 @@ import { Photo } from '../photos'
 import { monthGrid, pretty, shiftMonth, today, WEEK, weekday } from '../dates'
 import { holidays } from '../holidays'
 import { useAnnivOn } from './main'
+import { useCourse } from './course'
 
 /** 달력 칸은 좁아서 긴 공휴일 이름은 줄여 쓴다. */
 const SHORT: Record<string, string> = { '부처님오신날': '부처님', '설날 연휴': '연휴', '추석 연휴': '연휴' }
@@ -97,7 +98,7 @@ export function Calendar({ open }: { open: (e: Editing) => void }) {
   const [day, setDay] = useState(t)
   const annivs = useAnnivOn()
   const sel = list('event').filter(e => e.data.date <= day && (e.data.end ?? e.data.date) >= day).sort((a, b) => (a.data.time ?? '').localeCompare(b.data.time ?? ''))
-  const an = annivs(day), red = holidays(day), di = list('diary').filter(i => i.data.date === day)
+  const course = useCourse(day), an = annivs(day), red = holidays(day), di = list('diary').filter(i => i.data.date === day)
   const step = (n: number) => { const m = shiftMonth(month, n); setMonth(m); setDay(m === t.slice(0, 7) ? t : `${m}-01`) }
   const pick = useCallback((d: string) => { setDay(d); setMonth(d.slice(0, 7)) }, [])
   const { view, track, area } = useSwipe(month, step)
@@ -111,7 +112,8 @@ export function Calendar({ open }: { open: (e: Editing) => void }) {
       {red.map(h => <div className="row" key={h}><span className="grow"><b className="off">{h}</b><small>공휴일</small></span></div>)}
       {an.map(({ key, title, item }) => { const inner = <span className="grow"><b>{title}</b><small>기념일</small></span>; return item ? <button className="row" key={key} onClick={() => open({ kind: 'anniv', item })}>{inner}</button> : <div className="row" key={key}>{inner}</div> })}
       {sel.map(i => <button className="row" key={i.id} onClick={() => open({ kind: 'event', item: i })}><Dot who={i.data.who} /><span className="grow"><b>{i.data.title}</b><small>{[i.data.time, nameOf(i.data.who), i.data.end && `${pretty(i.data.end)}까지`, i.data.memo].filter(Boolean).join(', ')}</small></span>{i.data.photo && <Photo path={i.data.photo} className="thumb" />}</button>)}
+      {course.length > 0 && <a className="row" href={`#/course/${day}`}><span className="grow"><b>데이트 경로</b><small>{course.map(s => s.data.title).join(' → ')}</small></span><b className="num">{course.filter(s => s.data.done).length} / {course.length}</b></a>}
       {di.map(i => <button className="row" key={i.id} onClick={() => open({ kind: 'diary', item: i })}><Dot who={i.author} /><span className="grow"><b>{i.data.title}</b><small>{nameOf(i.author)}의 일기</small></span></button>)}
-      {!sel.length && !red.length && !an.length && !di.length && <Empty>이 날은 비어 있어요.</Empty>}</section></div>
+      {!sel.length && !red.length && !an.length && !di.length && !course.length && <Empty>이 날은 비어 있어요.</Empty>}</section></div>
   </Page>
 }

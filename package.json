@@ -11,7 +11,8 @@
     "test:build": "vite build --mode e2e --outDir node_modules/.e2e --emptyOutDir",
     "icons": "node scripts/icons.mjs",
     "retro": "node scripts/retro.mjs",
-    "collage": "node scripts/collage.mjs"
+    "collage": "node scripts/collage.mjs",
+    "vapid": "node scripts/vapid.mjs"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans-kr": "^6.0.1",
@@ -26,6 +27,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "topojson-client": "^3.1.0",
+    "web-push": "^4.0.0",
     "world-atlas": "^2.0.2"
   },
   "devDependencies": {

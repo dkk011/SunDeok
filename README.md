@@ -28,6 +28,15 @@ npm run dev
 4. 저장소를 연결한 직후 배포 목록이 비어 있으면 `main`에 새 커밋을 푸시해야 첫 배포가 시작됩니다.
 5. 환경 변수를 바꾼 뒤에는 Redeploy를 해야 반영됩니다.
 
+## 푸시 알림 (처음 한 번)
+
+1. Supabase SQL Editor에서 `supabase/schema.sql`을 다시 실행합니다. 기존 기록은 그대로 남습니다.
+2. `npm run vapid`를 실행하면 `.env.local`에 알림 열쇠 두 개가 생깁니다. 이미 있으면 바뀌지 않습니다.
+3. Vercel의 Environment Variables에 `VITE_VAPID_PUBLIC_KEY`와 `VAPID_PRIVATE_KEY`를 똑같이 넣고 Redeploy합니다. `VAPID_PRIVATE_KEY`는 비밀이니 커밋하거나 채팅으로 보내지 않습니다.
+4. 두 폰에서 각각 설정 > 알림을 켜고 시험 알림을 보냅니다. 아이폰은 홈 화면에 추가한 앱에서만 켤 수 있습니다.
+
+알림은 `api/notify.js`(Vercel 함수)가 보냅니다.
+
 ## 폰에 설치
 
 - 갤럭시: Chrome에서 주소 열기 > 메뉴 > 홈 화면에 추가

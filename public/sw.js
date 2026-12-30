@@ -20,3 +20,20 @@ self.addEventListener('fetch', e => {
     return r
   })))
 })
+
+self.addEventListener('push', e => {
+  let m = {}
+  try { m = e.data.json() } catch { /* 내용이 없어도 알림은 띄워야 한다 */ }
+  e.waitUntil(self.registration.showNotification(m.title || '새 기록이 있어요', { body: m.body || '', icon: '/icon-192.png', tag: m.tag, renotify: !!m.tag && m.tag !== 'stop', data: { path: m.path } }))
+})
+self.addEventListener('notificationclick', e => {
+  e.notification.close()
+  const path = e.notification.data?.path
+  const url = new URL(`/#${/^\/[\w/-]*$/.test(path) ? path : '/'}`, location.origin).href
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then(async all => {
+    const open = all[0]
+    if (!open) return self.clients.openWindow(url)
+    await open.focus()
+    return open.navigate(url)
+  }))
+})

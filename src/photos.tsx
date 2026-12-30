@@ -27,11 +27,25 @@ export function Photo({ path, alt = '', className, onRatio }: { path: string; al
   return src ? <img className={`photo ${className ?? ''}`} src={src} alt={alt} loading="lazy" draggable={false} onLoad={e => onRatio?.(e.currentTarget.naturalWidth / e.currentTarget.naturalHeight)} onError={() => setBad(true)} /> : <span className={`photo ${className ?? ''}`} />
 }
 
+/** 사진 여러 장을 옆으로 넘겨 본다. 누르면 크게 보고, 닫으면 보던 사진으로 돌아온다. */
+export function Slides({ paths, alt }: { paths: string[]; alt: string }) {
+  const row = useRef<HTMLDivElement>(null), [n, setN] = useState(0), [big, setBig] = useState(false)
+  const show = (i: number, smooth = true) => row.current!.scrollTo({ left: i * row.current!.clientWidth, behavior: smooth ? 'smooth' : 'instant' })
+  const many = paths.length > 1
+  return <div className="slides" role="group" aria-label={many ? `사진 ${paths.length}장` : undefined}>
+    <div className="slide-row" ref={row} onScroll={e => { const r = e.currentTarget; setN(Math.max(0, Math.min(paths.length - 1, Math.round(r.scrollLeft / r.clientWidth)))) }}>
+      {paths.map((p, i) => <button key={p} className="enlarge" aria-label={many ? `${i + 1}번째 사진 크게 보기` : '사진 크게 보기'} onClick={() => { setN(i); setBig(true) }}><Photo path={p} alt={many ? `${alt} ${i + 1}` : alt} /></button>)}</div>
+    {many && <><p className="nth" aria-live="polite">{n + 1} / {paths.length}</p><div className="pips">{paths.map((p, i) => <button key={p} aria-label={`${i + 1}번째 사진으로`} aria-current={i === n || undefined} onClick={() => show(i)}><i /></button>)}</div></>}
+    {big && <Lightbox paths={paths} start={n} alt={alt} onClose={at => { setBig(false); show(at, false) }} />}
+  </div>
+}
+
 /** 사진만 화면 가득 보기. 두 손가락이나 두 번 누르기로 더 키우고, 사진 바깥을 누르면 닫힌다. 세로로 긴 사진도 누를 바깥이 남도록 높이는 82%까지만 쓴다. */
-export function Lightbox({ path, alt, onClose }: { path: string; alt?: string; onClose: () => void }) {
+export function Lightbox({ paths, start = 0, alt, onClose }: { paths: string[]; start?: number; alt?: string; onClose: (at: number) => void }) {
+  const [n, setN] = useState(start), path = paths[n] ?? paths[0]
   const box = useRef<HTMLDialogElement>(null), pic = useRef<HTMLDivElement>(null)
   const [ratio, setRatio] = useState(1)
-  const at = useRef({ s: 1, x: 0, y: 0 }), fingers = useRef(new Map<number, { x: number; y: number }>()), touch = useRef({ far: 0, last: 0 })
+  const at = useRef({ s: 1, x: 0, y: 0 }), fingers = useRef(new Map<number, { x: number; y: number }>()), touch = useRef({ far: 0, last: 0, x: 0, y: 0, many: false })
   useEffect(() => { const d = box.current!; if (!d.open) d.showModal(); return () => d.close() }, [])
 
   /** 사진이 화면 밖으로 달아나지 않는 범위에서 옮긴다. */
@@ -52,18 +66,26 @@ export function Lightbox({ path, alt, onClose }: { path: string; alt?: string; o
     if (other) zoom(at.current.s * Math.hypot(now.x - other.x, now.y - other.y) / Math.max(1, Math.hypot(was.x - other.x, was.y - other.y)), (now.x + other.x) / 2, (now.y + other.y) / 2)
     else if (at.current.s > 1) put(at.current.s, at.current.x + now.x - was.x, at.current.y + now.y - was.y)
   }
-  const lift = (e: PointerEvent) => { fingers.current.delete(e.pointerId) }
-  return <dialog ref={box} className="lightbox" aria-label="사진 크게 보기" onCancel={e => { e.preventDefault(); e.stopPropagation(); onClose() }}
-    onPointerDown={e => { if (!fingers.current.size) touch.current.far = 0; fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY }) }} onPointerMove={move} onPointerUp={lift} onPointerCancel={lift}
+  /** 다음 사진으로 넘기면서 확대를 푼다. */
+  const turn = (by: number) => { if (!paths[n + by]) return; put(1, 0, 0); setN(n + by) }
+  const lift = (e: PointerEvent, cancel = false) => {
+    fingers.current.delete(e.pointerId)
+    const t = touch.current, dx = e.clientX - t.x, dy = e.clientY - t.y
+    // 확대하지 않았을 때 한 손가락으로 옆으로 밀면 사진을 넘긴다.
+    if (!cancel && !t.many && at.current.s === 1 && Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) turn(dx < 0 ? 1 : -1)
+  }
+  return <dialog ref={box} className="lightbox" aria-label="사진 크게 보기" onCancel={e => { e.preventDefault(); e.stopPropagation(); onClose(n) }} onKeyDown={e => { if (e.key === 'ArrowRight') turn(1); if (e.key === 'ArrowLeft') turn(-1) }}
+    onPointerDown={e => { const t = touch.current; if (fingers.current.size) t.many = true; else { t.far = 0; t.many = false; t.x = e.clientX; t.y = e.clientY } fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY }) }} onPointerMove={move} onPointerUp={e => lift(e)} onPointerCancel={e => lift(e, true)}
     onClick={e => {
       e.stopPropagation()
       if (touch.current.far > 10) return // 옮기거나 벌린 것은 누른 것이 아니다
-      if (!pic.current!.contains(e.target as Node)) return onClose()
+      if (!pic.current!.contains(e.target as Node)) return onClose(n)
       const twice = e.timeStamp - touch.current.last < 320; touch.current.last = twice ? 0 : e.timeStamp
       if (twice) zoom(at.current.s > 1 ? 1 : 2.5, e.clientX, e.clientY, true)
     }}>
     <div ref={pic} className="zoomed" style={{ aspectRatio: ratio, width: `min(100vw, ${ratio * 82}dvh)` }}><Photo path={path} alt={alt || '사진'} onRatio={setRatio} /></div>
-    <button className="icon" aria-label="사진 닫기" onClick={onClose}><X /></button>
+    <button className="icon" aria-label="사진 닫기" onClick={() => onClose(n)}><X /></button>
+    {paths.length > 1 && <p className="nth" role="status">{n + 1} / {paths.length}</p>}
   </dialog>
 }
 

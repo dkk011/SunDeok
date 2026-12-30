@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
-import { ArrowDown, ArrowUp, Bell, BookOpen, CalendarDays, Camera, Check, CheckCheck, Clapperboard, Globe, Images, ListChecks, Map as MapIcon, ChevronRight, LayoutGrid, LogOut, Milestone, NotebookPen, Paintbrush, Palette, Plus, Settings2, Sparkles, UsersRound, Utensils, Wallet, type LucideIcon } from 'lucide-react'
+import { ArrowDown, ArrowUp, Bell, BookOpen, CalendarDays, Camera, Check, CheckCheck, Clapperboard, Globe, Images, ListChecks, Map as MapIcon, ChevronRight, LayoutGrid, LogOut, Milestone, NotebookPen, Paintbrush, Palette, Plus, Route, Settings2, Sparkles, UsersRound, Utensils, Wallet, type LucideIcon } from 'lucide-react'
 import { useStore } from '../store'
 import { Dot, Empty, HabitCheck, Page, Sheet, Stars, useHabits, useName, usePlaces, type Editing } from '../ui'
 import { Photo, shrink } from '../photos'
@@ -7,6 +7,7 @@ import { dayCount, diffDays, milestones, monthGrid, nextHundred, nextYearly, pre
 import { FORMS, type FormKind } from '../schema'
 import { regionName } from '../regions'
 import { holidays } from '../holidays'
+import { StopCheck, useCourse } from './course'
 import type { Item } from '../types'
 
 const KoreaShapes = lazy(() => import('./korea'))
@@ -18,6 +19,7 @@ const WorldShapes = lazy(() => import('./maps').then(m => ({ default: m.WorldSha
 
 export const FEATURES: { id: string; path: string; name: string; icon: LucideIcon; form: FormKind }[] = [
   { id: 'calendar', path: '/calendar', name: '달력', icon: CalendarDays, form: 'event' },
+  { id: 'course', path: '/course', name: '데이트 경로', icon: Route, form: 'stop' },
   { id: 'diary', path: '/diary', name: '일기', icon: BookOpen, form: 'diary' },
   { id: 'bucket', path: '/bucket', name: '버킷리스트', icon: ListChecks, form: 'bucket' },
   { id: 'album', path: '/album', name: '앨범', icon: Images, form: 'photo' },
@@ -76,7 +78,7 @@ function Tile({ id, wide }: { id: string; wide: boolean }) {
   const { list, me, pair, save } = useStore()
   const nameOf = useName()
   const up = useUpcoming(), annivOn = useAnnivOn(), habits = useHabits(), places = usePlaces()
-  const t = today()
+  const t = today(), course = useCourse(t)
   const latest = <T extends { data: { date: string }; createdAt: string }>(l: T[]) => [...l].sort((a, b) => (b.data.date + b.createdAt).localeCompare(a.data.date + a.createdAt))
   const lines = (l: { id: string; title: string; side?: ReactNode }[]) => <ul className="lines">{l.slice(0, 3).map(x => <li key={x.id}><span>{x.title}</span>{x.side}</li>)}</ul>
   switch (id) {
@@ -90,6 +92,14 @@ function Tile({ id, wide }: { id: string; wide: boolean }) {
       if (!wide) return soon.length ? lines(soon.slice(0, 2).map(s => ({ id: s.id, title: s.title, side: <small>{when(s.date)}</small> }))) : <p>다가오는 일정이 없어요</p>
       return <div className="calmini"><div className="mini" aria-hidden="true">{WEEK.map(w => <small key={w}>{w}</small>)}{monthGrid(month).map(d => { const e = has(d); return <span key={d} data-out={!d.startsWith(month) || undefined} data-today={d === t || undefined} data-date={e.some(x => x.data.isDate) || undefined} data-red={holidays(d).length > 0 || undefined}>{Number(d.slice(8))}{e[0] ? <Dot who={e[0].data.who} /> : annivOn(d).length > 0 && <em />}</span> })}</div>
         <div className="now" data-pic={!!pic || undefined}>{pic && <Photo path={pic} />}<small>{Number(t.slice(5, 7))}월 {WEEK[weekday(t)]}요일</small><strong>{Number(t.slice(8))}</strong><p>{holidays(t).map(h => <span key={h}>{h}<br /></span>)}{soon[0] ? `${when(soon[0].date)} ${soon[0].title}` : '다가오는 일정이 없어요'}</p></div></div>
+    }
+    case 'course': {
+      const n = course.filter(s => s.data.done).length
+      if (!course.length) return <p>오늘 갈 곳을 순서대로 적어봐요</p>
+      if (!wide) return <><strong>{n}<small> / {course.length}</small></strong><p>{course.find(s => !s.data.done)?.data.title ?? '모두 다녀왔어요'}</p></>
+      // 다 보이지 않을 때는 다음에 갈 곳이 보이도록 앞쪽을 접는다.
+      const next = course.findIndex(s => !s.data.done), skip = Math.max(0, Math.min(course.length - 4, (next < 0 ? course.length : next) - 1))
+      return <><ul className="lines">{course.slice(skip, skip + 4).map((s, i) => <li key={s.id} data-done={s.data.done || undefined}><StopCheck stop={s} n={skip + i + 1} /><span>{s.data.title}</span>{s.data.time && <small>{s.data.time}</small>}</li>)}</ul><p>{n === course.length ? '모두 다녀왔어요' : `${course.length}곳 중 ${n}곳 다녀왔어요`}</p></>
     }
     case 'diary': { const d = latest(list('diary'))[0]; return d ? <div className="peek">{wide && d.data.photo && <Photo path={d.data.photo} />}<div><b>{d.data.title}</b><p className="clip">{d.data.body}</p><small>{nameOf(d.author)}, {pretty(d.data.date)}</small></div></div> : <p>오늘 있었던 일을 한 줄만 적어도 좋아요</p> }
     case 'bucket': {
@@ -125,7 +135,7 @@ function Tile({ id, wide }: { id: string; wide: boolean }) {
 }
 
 /** 블록 아래에 크게 두는 바로 쓰기 버튼. 없는 블록은 오른쪽 위 + 버튼을 쓴다. */
-const ACTION: Record<string, string> = { diary: '일기 한 편 남기기', album: '사진 올리기', bucket: '해보고 싶은 것 적기', money: '쓴 돈 적기', food: '가볼 곳 담기' }
+const ACTION: Record<string, string> = { course: '들를 곳 적기', diary: '일기 한 편 남기기', album: '사진 올리기', bucket: '해보고 싶은 것 적기', money: '쓴 돈 적기', food: '가볼 곳 담기' }
 const TINT: Record<string, string> = {}
 const TINTS = [['paper', '맑게'], ['sun', '햇빛'], ['leaf', '물빛'], ['peach', '살구'], ['deep', '짙게']]
 export function useLook() {
@@ -139,7 +149,7 @@ function useNews() {
   const { list, me } = useStore()
   return FEATURES.filter(f => f.id !== 'world').flatMap(f => list(f.form).map(i => ({
     id: i.id, at: i.createdAt, author: i.author, icon: f.icon, kind: i.kind === 'place' && i.data.wish ? '가보고 싶은 곳' : FORMS[f.form].name,
-    path: i.kind === 'place' ? `${i.data.region.startsWith('world:') ? '/world' : '/map'}${i.data.wish ? '/wish' : ''}` : f.path,
+    path: i.kind === 'stop' ? `/course/${i.data.date}` : i.kind === 'place' ? `${i.data.region.startsWith('world:') ? '/world' : '/map'}${i.data.wish ? '/wish' : ''}` : f.path,
     title: i.kind === 'photo' ? i.data.caption || '새 사진' : i.data.title,
   }))).filter(i => i.author !== me).sort((x, y) => y.at.localeCompare(x.at)).slice(0, 50)
 }
@@ -249,7 +259,7 @@ export function Settings() {
   const nameOf = useName()
   const row = (to: string, Icon: LucideIcon, name: string, value?: string) => <a className="set" href={`#${to}`}><span className="badge"><Icon /></span><b>{name}</b>{value && <small>{value}</small>}<ChevronRight /></a>
   return <Page title="설정">
-    <nav className="sets" aria-label="우리">{row('/settings/us', UsersRound, '이름과 만난 날', pair.map(nameOf).join(', '))}</nav>
+    <nav className="sets" aria-label="우리">{row('/settings/us', UsersRound, '이름과 만난 날', pair.map(nameOf).join(', '))}{row('/settings/push', Bell, '알림')}</nav>
     <nav className="sets" aria-label="화면">{row('/settings/theme', Palette, '색', THEMES.find(t => t[0] === settings.theme)?.[1])}{row('/settings/blocks', LayoutGrid, '블록 순서', `${settings.tiles.length - settings.hidden.length}개 보임`)}</nav>
     <nav className="sets" aria-label="기록">{row('/more', BookOpen, '모든 기록')}{row('/recap', Sparkles, '올해 돌아보기')}</nav>
     {signOut && <div className="sets"><button className="set" onClick={signOut}><span className="badge"><LogOut /></span><b>로그아웃</b></button></div>}

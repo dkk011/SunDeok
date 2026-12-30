@@ -17,12 +17,13 @@ html[data-theme=retro]{
   svg.lucide>*{display:none}
   .lucide-plus{--i:url('./retro/plus.svg')}.lucide-x{--i:url('./retro/x.svg')}.lucide-check{--i:url('./retro/check.svg')}
   .lucide-chevron-left{--i:url('./retro/chevron-left.svg')}.lucide-chevron-right{--i:url('./retro/chevron-right.svg')}
+  .lucide-route{--i:url('./retro/pin.svg')}.lucide-arrow-left{--i:url('./retro/chevron-left.svg')}
   .lucide-arrow-up{--i:url('./retro/arrow-up.svg')}.lucide-arrow-down{--i:url('./retro/arrow-down.svg')}
   .lucide-bell{--i:url('./retro/bell.svg')}.lucide-settings-2{--i:url('./retro/settings-2.svg')}.lucide-paintbrush{--i:url('./retro/paintbrush.svg')}
   .lucide-camera{--i:url('./retro/camera.svg')}.lucide-star{--i:url('./retro/star.svg')}.lucide-sparkles{--i:url('./retro/sparkles.svg')}
   .lucide-users-round{--i:url('./retro/users-round.svg')}.lucide-palette{--i:url('./retro/palette.svg')}.lucide-layout-grid{--i:url('./retro/layout-grid.svg')}
   .lucide-log-out{--i:url('./retro/log-out.svg')}.lucide-external-link{--i:url('./retro/external-link.svg')}
-  svg:is(.lucide-calendar-days,.lucide-book-open,.lucide-list-checks,.lucide-images,.lucide-map,.lucide-globe,.lucide-clapperboard,.lucide-utensils,.lucide-check-check,.lucide-wallet,.lucide-milestone,.lucide-notebook-pen){background:var(--i) center/contain no-repeat;-webkit-mask:none;mask:none}
+  svg:is(.lucide-calendar-days,.lucide-book-open,.lucide-list-checks,.lucide-images,.lucide-map,.lucide-globe,.lucide-clapperboard,.lucide-utensils,.lucide-check-check,.lucide-wallet,.lucide-milestone,.lucide-notebook-pen,.lucide-route){background:var(--i) center/contain no-repeat;-webkit-mask:none;mask:none}
   .lucide-calendar-days{--i:url('./retro/calendar-days.svg')}.lucide-book-open{--i:url('./retro/book-open.svg')}.lucide-list-checks{--i:url('./retro/list-checks.svg')}
   .lucide-images{--i:url('./retro/images.svg')}.lucide-map{--i:url('./retro/map.svg')}.lucide-globe{--i:url('./retro/globe.svg')}
   .lucide-clapperboard{--i:url('./retro/clapperboard.svg')}.lucide-utensils{--i:url('./retro/utensils.svg')}.lucide-check-check{--i:url('./retro/check-check.svg')}
