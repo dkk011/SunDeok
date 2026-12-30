@@ -68,7 +68,7 @@ function Login() {
     setBusy(false)
     if (error) setErr(error.code === 'invalid_credentials' ? '이메일이나 비밀번호가 맞지 않아요.' : '로그인하지 못했어요. 잠시 후 다시 시도해 주세요.')
   }
-  return <main className="login"><img src="/icon.svg" alt="" width="84" height="84" /><h1>SunDeok</h1><p>등록된 두 사람만 들어올 수 있어요.</p>
+  return <main className="login"><img src="/icon.svg" alt="" width="84" height="84" /><h1>SunDeok</h1>
     <form onSubmit={e => void submit(e)}>
       <div className="field"><label htmlFor="email">이메일</label><input id="email" name="email" type="email" autoComplete="username" required /></div>
       <div className="field"><label htmlFor="password">비밀번호</label><input id="password" name="password" type="password" autoComplete="current-password" required /></div>

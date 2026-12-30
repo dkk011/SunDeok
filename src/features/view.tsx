@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { ExternalLink } from 'lucide-react'
 import { photosIn, useStore } from '../store'
-import { Dot, Sheet, Stars, safeLink, useName } from '../ui'
+import { Dot, Erase, Sheet, Stars, safeLink, useName } from '../ui'
 import { Slides } from '../photos'
 import { FORMS } from '../schema'
 import { regionName } from '../regions'
@@ -33,11 +33,11 @@ export function ViewSheet({ item: opened, onClose, onEdit }: { item: Item; onClo
   const when = text('date') && [day(text('date')), text('end') && `~ ${day(text('end'))}`, text('time')].filter(Boolean).join(' ')
   if (item.kind === 'stop' && item.data.done) tags.push('다녀왔어요')
   const pics = 'photo' in item.data ? photosIn(item.data) : []
-  const body = text('body') || text('memo')
+  const body = text('body') || text('memo'), mine = item.author === me || item.kind === 'stop'
   // 새로 저장할 때도 폰과 서버의 시계 차이로 두 시각이 조금 다를 수 있어 1분 넘게 벌어졌을 때만 고친 것으로 본다.
   // 버킷리스트는 완료를 눌러도 시각이 바뀌므로 표시하지 않는다.
   const edited = item.kind !== 'bucket' && item.kind !== 'stop' && Date.parse(item.updatedAt) - Date.parse(item.createdAt) > 60000
-  return <Sheet title={text('title') || text('caption') || FORMS[item.kind].name} onClose={onClose} /* 데이트 경로는 둘이 함께 짜므로 누구나 고칠 수 있다 */ action={(item.author === me || item.kind === 'stop') && <button className="btn" onClick={() => onEdit(item)}>수정</button>}>
+  return <Sheet title={text('title') || text('caption') || FORMS[item.kind].name} onClose={onClose} /* 데이트 경로는 둘이 함께 짜므로 누구나 고칠 수 있다 */ action={mine && <button className="btn" onClick={() => onEdit(item)}>수정</button>}>
     <div className="view">
       {pics.length > 0 && <Slides paths={pics} alt={text('caption') || text('title') || '사진'} />}
       {(when || tags.length > 0) && <p className="when">{when}{tags.map(t => <span className="tag" key={t}>{t}</span>)}</p>}
@@ -46,6 +46,7 @@ export function ViewSheet({ item: opened, onClose, onEdit }: { item: Item; onClo
       {/* 버킷리스트 완료처럼 누구나 누를 수 있다 */}
       {item.kind === 'place' && item.data.wish && <button className="btn wide went" onClick={async () => { const { wish: _, ...rest } = item.data; if (await save('place', { ...rest, date: today() }, item.id)) { toast('다녀온 곳으로 옮겼어요.'); onClose() } }}>다녀왔어요</button>}
       <p className="hint memo-info"><Dot who={item.author} />{nameOf(item.author)}, {moment(item.createdAt)}에 남겼어요{edited && <><br />{moment(item.updatedAt)}에 고쳤어요</>}</p>
+      {mine && <Erase item={item} onDone={onClose} />}
     </div>
   </Sheet>
 }

@@ -7,10 +7,11 @@ mkdirSync('tests/shots', { recursive: true })
 const base = process.env.BASE ?? 'http://localhost:4173'
 const pic = await sharp({ create: { width: 2400, height: 1800, channels: 3, background: '#7fa58f' } }).png().toBuffer()
 const file = process.env.PHOTO ?? { name: 'test.png', mimeType: 'image/png', buffer: pic }
-const phones = [
+const phones0 = [
   ['s23ultra', chromium, { viewport: { width: 384, height: 824 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }],
   ['iphone17', webkit, { viewport: { width: 402, height: 874 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }],
 ]
+const phones = phones0.filter(x => !process.env.ONLY || x[0] === process.env.ONLY)
 for (const [name, engine, opts] of phones) {
   const b = await engine.launch(); const ctx = await b.newContext({ ...opts, locale: 'ko-KR', timezoneId: 'Asia/Seoul', serviceWorkers: 'block' }) // WebKit은 서비스 워커가 켜지면 가짜 날씨 응답을 건너뛴다
   const p = await ctx.newPage(); const errors = []
@@ -111,7 +112,7 @@ for (const [name, engine, opts] of phones) {
   await (await add('/course', '들를 곳', { title: '산책' }))(); assert.deepEqual(await stops(), ['서점', '저녁', '전시', '산책'])
   await p.getByRole('button', { name: '서점 다녀왔어요' }).click(); await p.getByText('4곳 중 1곳 다녀왔어요').waitFor(); await shot('course')
   await p.waitForTimeout(300); await p.reload(); await p.getByText('4곳 중 1곳 다녀왔어요').waitFor(); assert.deepEqual(await stops(), ['서점', '저녁', '전시', '산책'])
-  await p.getByRole('button', { name: '다음 날' }).click(); await p.getByText('갈 곳을 순서대로 적고').waitFor()
+  await p.getByRole('button', { name: '다음 날' }).click(); await p.getByText('아직 정한 곳이 없어요').waitFor()
   await visit('/calendar'); await p.locator('a.row', { hasText: '데이트 경로' }).getByText('1 / 4').waitFor()
   // 홈 카드의 한가운데를 눌러도 그 화면으로 간다. 안쪽 체크 버튼은 그대로 동작한다.
   await visit('/'); await p.locator('.tile .korea path').first().waitFor(); const cards = await p.locator('.tile h2 a').evaluateAll(l => l.map(a => a.getAttribute('href'))); assert.equal(cards.length, 14)
@@ -123,6 +124,18 @@ for (const [name, engine, opts] of phones) {
   }
   for (const [sel, to] of [['.now', '#/calendar'], ['.pair figure', '#/album'], ['.peek', '#/diary']]) { await visit('/'); const b = await p.locator(`.tile ${sel}`).first().boundingBox(); await p.locator(`.tile ${sel}`).first().scrollIntoViewIfNeeded(); const at = await p.locator(`.tile ${sel}`).first().boundingBox(); assert.ok(b); await p.mouse.click(at.x + at.width / 2, at.y + at.height / 2); await p.waitForTimeout(200); assert.equal(await p.evaluate(() => location.hash), to) }
   await visit('/'); await p.locator('.tile').getByRole('button', { name: '저녁 다녀왔어요' }).click(); await p.getByText('4곳 중 2곳 다녀왔어요').waitFor(); assert.equal(await p.evaluate(() => location.hash), '#/'); await shot('home-course')
+  // 정보 아이콘: 누르기 전에는 숨어 있고, 말풍선이 화면 안에 뜨며, 다른 곳을 누르면 닫힌다. 시트 위에서도 보인다.
+  for (const [route, before, about, text] of [['/habit', null, '습관', '칸을 누를 때마다'], ['/settings/blocks', null, '블록 순서', '꺼도 기록은'], ['/settings', null, '글꼴과 지도 출처', 'Natural Earth'], ['/', '블록 고르기', '첫 화면에 놓을 블록', '블록을 빼도']]) {
+    await visit(route); if (before) await p.getByRole('button', { name: before, exact: true }).click()
+    const say = p.locator('.info-tip', { hasText: text }); assert.equal(await say.isVisible(), false); await p.getByRole('button', { name: `${about} 설명`, exact: true }).click(); await say.waitFor()
+    const at = await say.boundingBox(), view = p.viewportSize(); assert.ok(at.x >= 0 && at.y >= 0 && at.x + at.width <= view.width && at.y + at.height <= view.height, `${about} 말풍선이 화면 밖`); if (route !== '/settings/blocks') await shot(`info-${route.replaceAll('/', '') || 'sheet'}`)
+    await p.mouse.click(at.x + 4, at.y > 200 ? at.y - 90 : at.y + at.height + 60); await say.waitFor({ state: 'hidden' })
+  }
+  // 말풍선을 닫는 터치는 닫기만 한다. 그 자리에 있던 빼기 버튼은 한 번 더 눌러야 눌린다.
+  await visit('/settings'); await visit('/'); await p.getByRole('button', { name: '블록 고르기' }).click(); const away = p.getByRole('button', { name: '날씨 빼기' }); await away.scrollIntoViewIfNeeded(); await p.waitForTimeout(500) // 시트가 다 올라온 뒤에 위치를 잰다
+  const spot = await away.boundingBox(); assert.equal(await p.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.getAttribute('aria-label'), [spot.x + spot.width / 2, spot.y + spot.height / 2]), '날씨 빼기')
+  await p.getByRole('button', { name: '첫 화면에 놓을 블록 설명' }).click(); await p.locator('.sheet .info-tip').waitFor(); await p.mouse.click(spot.x + spot.width / 2, spot.y + spot.height / 2); await p.locator('.sheet .info-tip').waitFor({ state: 'hidden' }); await p.waitForTimeout(200); assert.equal(await away.count(), 1, '말풍선을 닫다가 블록이 빠짐')
+  await p.mouse.click(spot.x + spot.width / 2, spot.y + spot.height / 2); await p.getByRole('button', { name: '날씨 놓기' }).click(); await away.waitFor(); await p.getByRole('button', { name: '닫기' }).click()
   // 날씨: 각자 자기 동네만 정하고, 두 사람 날씨가 함께 보인다.
   await visit('/weather'); assert.equal(await p.getByRole('button', { name: '내 동네 정하기' }).count(), 1); await p.getByRole('button', { name: '내 동네 정하기' }).click()
   await p.getByRole('button', { name: '저장', exact: true }).click(); await p.getByRole('alert').waitFor()
@@ -132,10 +145,19 @@ for (const [name, engine, opts] of phones) {
   const asB = async who => { await visit('/settings/us'); await p.getByRole('button', { name: who, exact: true }).click() }
   await asB('이든'); await visit('/weather'); await p.getByRole('button', { name: '내 동네 정하기' }).click(); await p.locator('#town').selectOption('부산'); assert.equal(await p.inputValue('#hname'), '부산'); await p.getByRole('button', { name: '저장', exact: true }).click(); await p.locator('.sheet').waitFor({ state: 'detached' })
   await p.getByText('이든님 동네가 6° 더 높아요').waitFor(); assert.equal(await p.getByRole('button', { name: '내 동네 바꾸기' }).count(), 1); await shot('weather')
-  await asB('하루'); await visit('/'); const wx = p.locator('.tile', { has: p.locator('h2 a[href="#/weather"]') }); await wx.getByText('하루네').waitFor(); await wx.getByText('부산').waitFor(); await wx.getByText('비, -1° / 6°').waitFor(); assert.equal(await wx.locator('.src').getAttribute('href'), 'https://open-meteo.com/'); await shot('home-weather')
+  await asB('하루'); await visit('/'); const wx = p.locator('.tile', { has: p.locator('h2 a[href="#/weather"]') }); await wx.getByText('하루네').waitFor({ timeout: 8000 }).catch(async e => {
+    // 실패하면 원인을 알 수 있게 그 순간의 상태를 남긴다.
+    const homes = await p.evaluate(() => new Promise(ok => { const q = indexedDB.open('sundeok-items'); q.onsuccess = () => { const g = q.result.transaction('items').objectStore('items').get('settings'); g.onsuccess = () => { q.result.close(); ok(JSON.stringify(g.result?.data.homes)) } } }))
+    await p.screenshot({ path: `tests/shots/${name}-fail.png` }); console.log('주소', await p.evaluate(() => location.hash), '저장값', homes, '카드', JSON.stringify(await wx.allInnerTexts()), '오류', errors.join(' | ')); throw e
+  }); await wx.getByText('부산').waitFor(); await wx.getByText('비, -1° / 6°').waitFor(); assert.equal(await wx.locator('.src').getAttribute('href'), 'https://open-meteo.com/'); await shot('home-weather')
   // 날씨 서버가 멈춰도 나머지 화면은 그대로고, 다시 불러올 수 있다.
   const calm = [...errors]; down = true; await p.waitForTimeout(300); await p.reload(); await wx.getByText('날씨를 불러오지 못했어요').first().waitFor(); assert.ok(await p.locator('.tile').count() > 10); await visit('/weather'); const again = rainy.getByRole('button', { name: '다시 불러오기' }); await again.waitFor(); down = false; await again.click(); await rainy.getByText('체감 -1°').waitFor(); errors.splice(0, errors.length, ...calm)
   await visit('/settings/push'); await p.getByText('체험 모드에서는 알림을 쓸 수 없어요').waitFor(); assert.ok(await p.getByRole('switch').isDisabled()); await shot('push')
+  // 글을 열면 바로 삭제할 수 있다. 한 번 눌러서는 지워지지 않고, 지운 글은 다시 열어도 없다. 상대방에게는 삭제가 보이지 않는다.
+  await (await add('/note', '메모', { title: '지울 메모' }))(); const doomed = p.locator('.notes button', { hasText: '지울 메모' }), erase = sheet.getByRole('button', { name: '삭제', exact: true })
+  await asB('이든'); await visit('/note'); await doomed.click(); await sheet.getByText('에 남겼어요').waitFor(); assert.equal(await erase.count(), 0); await p.getByRole('button', { name: '닫기' }).click()
+  await asB('하루'); await visit('/note'); await doomed.click(); await erase.click(); await shot('erase'); assert.equal(await doomed.count(), 1); await sheet.getByRole('button', { name: /한 번 더/ }).click(); await doomed.waitFor({ state: 'detached' }); await sheet.waitFor({ state: 'detached' })
+  await p.waitForTimeout(300); await p.reload(); await p.locator('.notes button').first().waitFor(); assert.equal(await doomed.count(), 0); assert.equal(await p.locator('.notes button').count(), 1)
   await visit('/calendar'); await p.getByRole('button', { name: '이 날 일정 추가' }).click(); await p.fill('#f-title', '저녁 약속'); await p.getByRole('switch', { name: '데이트하는 날' }).check(); await shot('form'); await p.getByRole('button', { name: '저장', exact: true }).click(); await p.locator('.sheet').waitFor({ state: 'detached' }); await shot('calendar')
   // 공휴일과 우리 기념일은 따로 적지 않아도 달력에 뜬다.
   const toMonth = async m => { for (let i = 0; i < 12 && await p.locator('.bar h1').innerText() !== m; i++) await p.getByRole('button', { name: '다음 달' }).click(); assert.equal(await p.locator('.bar h1').innerText(), m) }

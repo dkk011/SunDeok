@@ -38,5 +38,5 @@ export function Course({ date: from, open }: { date?: string; open: (e: Editing)
       <button className="grow" onClick={() => open({ kind: 'stop', item: s })}><b>{s.data.title}</b><small>{[s.data.time, s.data.memo].filter(Boolean).join(', ')}</small></button>
       {sorting ? <><button className="icon" aria-label={`${s.data.title} 위로`} disabled={i === 0} onClick={() => void move(i, -1)}><ArrowUp /></button><button className="icon" aria-label={`${s.data.title} 아래로`} disabled={i === l.length - 1} onClick={() => void move(i, 1)}><ArrowDown /></button></>
         : safeLink(s.data.link) && <a className="icon" href={safeLink(s.data.link)} target="_blank" rel="noopener noreferrer" aria-label={`${s.data.title} 지도 열기`}><ExternalLink /></a>}</li>)}</ol>
-    {!l.length && <Empty onAdd={add} label="들를 곳 추가">갈 곳을 순서대로 적고, 다녀올 때마다 체크해요.</Empty>}</Page>
+    {!l.length && <Empty onAdd={add} label="들를 곳 추가">아직 정한 곳이 없어요</Empty>}</Page>
 }

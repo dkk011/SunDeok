@@ -114,6 +114,6 @@ export function Calendar({ open }: { open: (e: Editing) => void }) {
       {sel.map(i => <button className="row" key={i.id} onClick={() => open({ kind: 'event', item: i })}><Dot who={i.data.who} /><span className="grow"><b>{i.data.title}</b><small>{[i.data.time, nameOf(i.data.who), i.data.end && `${pretty(i.data.end)}까지`, i.data.memo].filter(Boolean).join(', ')}</small></span>{i.data.photo && <Photo path={i.data.photo} className="thumb" />}</button>)}
       {course.length > 0 && <a className="row" href={`#/course/${day}`}><span className="grow"><b>데이트 경로</b><small>{course.map(s => s.data.title).join(' → ')}</small></span><b className="num">{course.filter(s => s.data.done).length} / {course.length}</b></a>}
       {di.map(i => <button className="row" key={i.id} onClick={() => open({ kind: 'diary', item: i })}><Dot who={i.author} /><span className="grow"><b>{i.data.title}</b><small>{nameOf(i.author)}의 일기</small></span></button>)}
-      {!sel.length && !red.length && !an.length && !di.length && !course.length && <Empty>이 날은 비어 있어요.</Empty>}</section></div>
+      {!sel.length && !red.length && !an.length && !di.length && !course.length && <Empty>이 날은 비어 있어요</Empty>}</section></div>
   </Page>
 }

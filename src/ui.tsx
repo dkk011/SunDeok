@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { ArrowLeft, Camera, Check, ChevronLeft, Star, X } from 'lucide-react'
 import { photosIn, useStore } from './store'
 import { Photo, shrink } from './photos'
@@ -9,17 +9,43 @@ import type { DataMap, Item, Slot, Who } from './types'
 
 export const go = (path: string) => { location.hash = path }
 
-export function Page({ title, action, children, back = true }: { title: string; action?: ReactNode; children: ReactNode; back?: boolean }) {
+/** 작은 i 단추. 누르면 설명이 말풍선으로 뜨고, 다른 곳을 누르면 닫힌다. 꼭 필요한 설명에만 쓴다. */
+export function Info({ about, children }: { about: string; children: ReactNode }) {
+  const id = useId(), dot = useRef<HTMLButtonElement>(null), tip = useRef<HTMLDivElement>(null), top = useRef(0)
+  const place = () => {
+    const b = dot.current!.getBoundingClientRect(), t = tip.current!, w = t.offsetWidth, h = t.offsetHeight
+    top.current = b.top
+    t.style.left = `${Math.max(12, Math.min(innerWidth - w - 12, b.left + b.width / 2 - w / 2))}px`
+    t.style.top = `${b.bottom + h + 12 > innerHeight ? b.top - h - 4 : b.bottom + 4}px`
+  }
+  useEffect(() => { // 화면을 넘기면 말풍선이 단추에서 떨어지므로 닫는다. 누를 때의 작은 흔들림은 따라가기만 한다
+    const close = () => {
+      if (!tip.current?.matches(':popover-open')) return
+      if (Math.abs(dot.current!.getBoundingClientRect().top - top.current) > 24) tip.current.hidePopover()
+      else { const from = top.current; place(); top.current = from }
+    }
+    // 말풍선을 닫으려고 바깥을 누른 것이 그 자리의 버튼까지 누르지 않게 한다.
+    let closing = false
+    const down = (e: Event) => { const t = e.target as Node; closing = !!tip.current?.matches(':popover-open') && !tip.current.contains(t) && !dot.current!.contains(t) }
+    const click = (e: Event) => { if (closing) { e.preventDefault(); e.stopPropagation() } closing = false }
+    addEventListener('scroll', close, true); addEventListener('pointerdown', down, true); addEventListener('click', click, true)
+    return () => { removeEventListener('scroll', close, true); removeEventListener('pointerdown', down, true); removeEventListener('click', click, true) }
+  }, [])
+  return <><button ref={dot} type="button" className="info" aria-label={`${about} 설명`} popoverTarget={id}><i aria-hidden="true">i</i></button>
+    <div ref={tip} id={id} popover="auto" className="info-tip" role="note" onToggle={e => { if (e.newState === 'open') place() }}>{children}</div></>
+}
+
+export function Page({ title, info, action, children, back = true }: { title: string; info?: ReactNode; action?: ReactNode; children: ReactNode; back?: boolean }) {
   return <main className="page">
     <header className="bar">
       {back && <button className="icon" aria-label="뒤로" onClick={() => (history.length > 1 ? history.back() : go('/'))}><ChevronLeft /></button>}
-      <h1>{title}</h1>{action}
+      <h1>{title}</h1>{info && <Info about={title}>{info}</Info>}<span className="gap" />{action}
     </header>
     {children}
   </main>
 }
 
-export function Sheet({ title, action, onClose, children }: { title: string; action?: ReactNode; onClose: () => void; children: ReactNode }) {
+export function Sheet({ title, info, action, onClose, children }: { title: string; info?: ReactNode; action?: ReactNode; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const d = ref.current!
@@ -30,7 +56,7 @@ export function Sheet({ title, action, onClose, children }: { title: string; act
   return <dialog ref={ref} className="sheet" aria-label={title} onCancel={e => { e.preventDefault(); onClose() }}
     onClick={e => { if (e.target === ref.current) onClose() }}>
     <div className="sheet-in">
-      <header><h2>{title}</h2><div className="acts">{action}<button className="icon" aria-label="닫기" onClick={onClose}><X /></button></div></header>
+      <header><h2>{title}</h2>{info && <Info about={title}>{info}</Info>}<span className="gap" /><div className="acts">{action}<button className="icon" aria-label="닫기" onClick={onClose}><X /></button></div></header>
       {children}
     </div>
   </dialog>
@@ -72,8 +98,22 @@ type Draft = Record<string, unknown>
 /** item만 있으면 읽기 화면이, write까지 있으면 수정 화면이 열린다. */
 export interface Editing { kind: FormKind; item?: Item; preset?: Draft; write?: boolean }
 
+/** 삭제 단추. 실수로 지우지 않게 두 번 눌러야 지워진다. */
+export function Erase({ item, disabled, onDone }: { item: Item; disabled?: boolean; onDone: () => void }) {
+  const { remove, toast, list } = useStore(), [sure, setSure] = useState(false), [busy, setBusy] = useState(false)
+  return <button type="button" className="btn wide ghost" disabled={disabled || busy} onClick={async () => {
+    if (!sure) return setSure(true)
+    setBusy(true)
+    if (await remove(item)) {
+      // 습관을 지우면 그 체크 기록도 함께 정리한다.
+      if (item.kind === 'habit') await Promise.all(list('habitlog').filter(l => l.data.habit === item.id).map(remove))
+      toast('삭제했어요.'); onDone()
+    } else { setBusy(false); setSure(false) }
+  }}>{sure ? '한 번 더 누르면 완전히 삭제돼요' : '삭제'}</button>
+}
+
 export function EntrySheet({ edit, onClose }: { edit: Editing; onClose: () => void }) {
-  const { save, remove, me, backend, toast, list } = useStore()
+  const { save, me, backend } = useStore()
   const { name: kindName, fields: all } = FORMS[edit.kind]
   const [d, setD] = useState<Draft>(() => {
     const base: Draft = {}
@@ -92,7 +132,6 @@ export function EntrySheet({ edit, onClose }: { edit: Editing; onClose: () => vo
   const fields = all.filter(f => !(f.unless && d[f.unless])), name = d.wish ? '가보고 싶은 곳' : kindName
   const [file, setFile] = useState<File>()
   const [busy, setBusy] = useState(false)
-  const [sure, setSure] = useState(false)
   const [err, setErr] = useState('')
   const put = (k: string, v: unknown) => setD(x => ({ ...x, [k]: v }))
 
@@ -132,15 +171,7 @@ export function EntrySheet({ edit, onClose }: { edit: Editing; onClose: () => vo
       {fields.map(f => <FieldRow key={f.key} f={f} v={d[f.key]} put={v => put(f.key, v)} file={file} setFile={setFile} />)}
       {err && <p className="error" role="alert">{err}</p>}
       <button className="btn wide" disabled={busy}>{busy ? '저장하는 중' : '저장'}</button>
-      {edit.item && <button type="button" className="btn wide ghost" disabled={busy} onClick={async () => {
-        if (!sure) return setSure(true)
-        const item = edit.item!
-        if (await remove(item)) {
-          // 습관을 지우면 그 체크 기록도 함께 정리한다.
-          if (item.kind === 'habit') await Promise.all(list('habitlog').filter(l => l.data.habit === item.id).map(remove))
-          toast('삭제했어요.'); onClose()
-        }
-      }}>{sure ? '한 번 더 누르면 완전히 삭제돼요' : '삭제'}</button>}
+      {edit.item && <Erase item={edit.item} disabled={busy} onDone={onClose} />}
     </form>
   </Sheet>
 }
@@ -174,7 +205,7 @@ function FieldRow({ f, v, put, file, setFile }: { f: Field; v: unknown; put: (v:
       default: return <input id={id} type={f.type} value={s} onChange={e => put(e.target.value)} />
     }
   })()
-  return <div className="field"><label htmlFor={id}>{f.label}{f.hint && <small>{f.hint}</small>}</label>{body}</div>
+  return <div className="field"><div className="label-row"><label htmlFor={id}>{f.label}</label>{f.hint && <Info about={f.label}>{f.hint}</Info>}</div>{body}</div>
 }
 
 /** 고른 파일의 미리보기 */
@@ -188,7 +219,7 @@ const MAX_PHOTOS = 10
 function PhotosField({ f, list, put }: { f: Field; list: (string | File)[]; put: (v: unknown) => void }) {
   const { toast } = useStore()
   const add = (files: File[]) => { if (list.length + files.length > MAX_PHOTOS) toast(`사진은 ${MAX_PHOTOS}장까지 넣을 수 있어요.`); put([...list, ...files].slice(0, MAX_PHOTOS)) }
-  return <div className="field"><span className="label">{f.label}{f.hint && <small>{f.hint}</small>}</span>
+  return <div className="field"><span className="label">{f.label}</span>
     <ul className="photos">{list.map((p, i) => <li key={typeof p === 'string' ? p : `${p.name}-${p.lastModified}-${i}`}>
       {typeof p === 'string' ? <Photo path={p} alt={`${i + 1}번째 사진`} /> : <Picked file={p} alt={`${i + 1}번째 사진`} />}
       {i === 0 ? <b>대표</b> : <button type="button" className="ahead" aria-label={`${i + 1}번째 사진 앞으로`} onClick={() => { const n = [...list]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; put(n) }}><ArrowLeft /></button>}

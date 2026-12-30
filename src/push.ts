@@ -49,6 +49,14 @@ export async function pushKeep(slot: Slot) {
   if (sub) await store(sub, slot)
 }
 
+/** 알림 받을 폰을 등록한 사람. 불러오지 못하면 undefined */
+export async function pushReady(): Promise<Slot[] | undefined> {
+  if (!supabase || !KEY) return undefined
+  const { data, error } = await supabase.from('push_subs').select('slot')
+  if (error) { console.error(error); return undefined }
+  return [...new Set(data.map(r => r.slot as Slot))]
+}
+
 async function call(body: { id: string } | { test: true }) {
   const token = (await supabase!.auth.getSession()).data.session?.access_token
   const r = await fetch('/api/notify', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify(body) })

@@ -43,12 +43,12 @@ export default function Maps({ world, wish: from = false, open }: { world?: bool
     <div data-wish={wish || undefined}>
     <div className="chips"><button aria-pressed={!wish} onClick={() => setWish(false)}>다녀온 곳</button><button aria-pressed={wish} onClick={() => setWish(true)}>가보고 싶은 곳</button></div>
     {!world && <div className="chips"><button aria-pressed={scope === 'kr'} onClick={() => { setScope('kr'); setSel(undefined) }}>전국</button><button aria-pressed={scope === 'seoul'} onClick={() => { setScope('seoul'); setSel(undefined) }}>서울</button></div>}
-    <p className="lead">{wish ? (mine ? `가보고 싶은 곳 ${mine}곳을 모았어요` : '다음에 같이 갈 곳을 모아요') : world ? `${n}개국을 함께 다녀왔어요` : `${tiles.length}곳 중 ${n}곳을 함께 다녀왔어요`}</p>
+    <p className="lead">{wish ? (mine ? `가보고 싶은 곳 ${mine}곳을 모았어요` : '가보고 싶은 곳 0곳') : world ? `${n}개국을 함께 다녀왔어요` : `${tiles.length}곳 중 ${n}곳을 함께 다녀왔어요`}</p>
     {world ? <WorldShapes on={new Set(count.keys())} sel={sel} onPick={k => setSel(sel === k ? undefined : k)} />
       : scope === 'kr' ? <><KoreaShapes on={new Set(count.keys())} sel={sel} onPick={k => setSel(sel === k ? undefined : k)} />
         <div className="regions" role="group" aria-label="지역">{KOREA.map(([name]) => { const k = `kr:${name}`, c = count.get(k) ?? 0; return <button key={k} data-on={c > 0 || undefined} aria-pressed={sel === k} aria-label={`${name}, 기록 ${c}개`} onClick={() => setSel(sel === k ? undefined : k)}>{name}{c > 0 && <small>{c}</small>}</button> })}</div></>
       : <div className="tilemap seoul">{tiles.map(([name, x, y]) => { const k = `${scope}:${name}`, c = count.get(k) ?? 0; const pic = places.find(p => p.data.region === k && p.data.photo)?.data.photo; return <button key={k} style={{ gridColumn: x + 1, gridRow: y + 1 }} data-on={c > 0 || undefined} data-pic={!!pic || undefined} aria-pressed={sel === k} aria-label={`${name}, 기록 ${c}개`} onClick={() => setSel(sel === k ? undefined : k)}>{pic && <Photo path={pic} />}<b>{name}</b>{c > 0 && <small>{c}</small>}</button> })}</div>}
     <h2 className="month">{sel ? regionName(sel) : '모든 기록'}</h2>
     {shown.map(i => <button className="row" key={i.id} onClick={() => open({ kind: 'place', item: i })}>{i.data.photo && <Photo path={i.data.photo} className="thumb" />}<span className="grow"><b>{i.data.title}</b><small>{[regionName(i.data.region), i.data.date && pretty(i.data.date), i.data.memo].filter(Boolean).join(', ')}</small></span></button>)}
-    {!shown.length && <Empty onAdd={add} label={`${label} 추가`}>{sel ? `${regionName(sel)}에는 아직 기록이 없어요.` : wish ? '가고 싶은 곳을 남기면 지도에 보라색으로 표시돼요.' : '다녀온 곳을 남기면 지도가 채워져요.'}</Empty>}</div></Page>
+    {!shown.length && <Empty onAdd={add} label={`${label} 추가`}>{sel ? `${regionName(sel)}에는 아직 기록이 없어요` : '아직 기록이 없어요'}</Empty>}</div></Page>
 }

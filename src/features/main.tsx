@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, Bell, BookOpen, CalendarDays, Camera, Check, CheckCheck, Clapperboard, CloudSun, Globe, Images, ListChecks, Map as MapIcon, ChevronRight, LayoutGrid, LogOut, Milestone, NotebookPen, Paintbrush, Palette, Plus, Route, Settings2, Sparkles, UsersRound, Utensils, Wallet, type LucideIcon } from 'lucide-react'
 import { useStore } from '../store'
-import { Dot, Empty, HabitCheck, Page, Sheet, Stars, useHabits, useName, usePlaces, type Editing } from '../ui'
+import { Dot, Empty, HabitCheck, Info, Page, Sheet, Stars, useHabits, useName, usePlaces, type Editing } from '../ui'
 import { Photo, shrink } from '../photos'
 import { dayCount, diffDays, milestones, monthGrid, nextHundred, nextYearly, pretty, today, WEEK, weekday } from '../dates'
 import { FORMS, type FormKind } from '../schema'
@@ -98,13 +98,13 @@ function Tile({ id, wide }: { id: string; wide: boolean }) {
     case 'weather': return <WeatherTile wide={wide} />
     case 'course': {
       const n = course.filter(s => s.data.done).length
-      if (!course.length) return <p>오늘 갈 곳을 순서대로 적어봐요</p>
+      if (!course.length) return <p>오늘 정한 곳이 없어요</p>
       if (!wide) return <><strong>{n}<small> / {course.length}</small></strong><p>{course.find(s => !s.data.done)?.data.title ?? '모두 다녀왔어요'}</p></>
       // 다 보이지 않을 때는 다음에 갈 곳이 보이도록 앞쪽을 접는다.
       const next = course.findIndex(s => !s.data.done), skip = Math.max(0, Math.min(course.length - 4, (next < 0 ? course.length : next) - 1))
       return <><ul className="lines">{course.slice(skip, skip + 4).map((s, i) => <li key={s.id} data-done={s.data.done || undefined}><StopCheck stop={s} n={skip + i + 1} /><span>{s.data.title}</span>{s.data.time && <small>{s.data.time}</small>}</li>)}</ul><p>{n === course.length ? '모두 다녀왔어요' : `${course.length}곳 중 ${n}곳 다녀왔어요`}</p></>
     }
-    case 'diary': { const d = latest(list('diary'))[0]; return d ? <div className="peek">{wide && d.data.photo && <Photo path={d.data.photo} />}<div><b>{d.data.title}</b><p className="clip">{d.data.body}</p><small>{nameOf(d.author)}, {pretty(d.data.date)}</small></div></div> : <p>오늘 있었던 일을 한 줄만 적어도 좋아요</p> }
+    case 'diary': { const d = latest(list('diary'))[0]; return d ? <div className="peek">{wide && d.data.photo && <Photo path={d.data.photo} />}<div><b>{d.data.title}</b><p className="clip">{d.data.body}</p><small>{nameOf(d.author)}, {pretty(d.data.date)}</small></div></div> : <p>아직 일기가 없어요</p> }
     case 'bucket': {
       const l = list('bucket'), n = l.filter(i => i.data.done).length
       const todo = l.filter(i => !i.data.done).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).slice(0, 3)
@@ -113,16 +113,16 @@ function Tile({ id, wide }: { id: string; wide: boolean }) {
     }
     case 'album': {
       const p = latest(list('photo'))
-      if (!wide) return p[0] ? <div className="strip"><Photo path={p[0].data.photo} alt={p[0].data.caption} /></div> : <p>첫 사진을 기다리는 중</p>
+      if (!wide) return p[0] ? <div className="strip"><Photo path={p[0].data.photo} alt={p[0].data.caption} /></div> : <p>아직 사진이 없어요</p>
       return <div className="pair">{pair.map(w => { const x = p.find(i => i.author === w); return <figure key={w}>{x ? <Photo path={x.data.photo} alt={x.data.caption} /> : <span className="blank">아직 없어요</span>}<figcaption><Dot who={w} />{nameOf(w)}{x && <small>{pretty(x.data.date)}</small>}</figcaption></figure> })}</div>
     }
     case 'map': {
       const l = places.been.filter(i => !i.data.region.startsWith('world:')), want = places.wish.filter(i => !i.data.region.startsWith('world:')).length; const last = latest(l)[0]
       const on = new Set(l.map(i => i.data.region.startsWith('seoul:') ? 'kr:서울' : i.data.region))
-      return <div className="mapmini"><div><strong>{on.size}<small>/ 17곳</small></strong><p>{want ? `가보고 싶은 곳 ${want}` : last ? `최근 ${regionName(last.data.region)}` : '어디부터 가볼까요'}</p></div>
+      return <div className="mapmini"><div><strong>{on.size}<small>/ 17곳</small></strong><p>{want ? `가보고 싶은 곳 ${want}` : last ? `최근 ${regionName(last.data.region)}` : ''}</p></div>
         {wide && <Suspense fallback={<div className="korea" />}><KoreaShapes on={on} /></Suspense>}</div>
     }
-    case 'world': { const l = latest(places.been.filter(i => i.data.region.startsWith('world:'))); const names = [...new Set(l.map(i => regionName(i.data.region)))]; return <>{wide && <Suspense fallback={<div className="world" />}><WorldShapes on={new Set(l.map(i => i.data.region))} /></Suspense>}<strong>{names.length}<small>개국</small></strong><p>{names.length ? names.join(', ') : '첫 여행지를 골라요'}</p></> }
+    case 'world': { const l = latest(places.been.filter(i => i.data.region.startsWith('world:'))); const names = [...new Set(l.map(i => regionName(i.data.region)))]; return <>{wide && <Suspense fallback={<div className="world" />}><WorldShapes on={new Set(l.map(i => i.data.region))} /></Suspense>}<strong>{names.length}<small>개국</small></strong><p>{names.length ? names.join(', ') : ''}</p></> }
     case 'culture': { const l = latest(list('culture')); return wide && l.length ? lines(l.map(i => ({ id: i.id, title: i.data.title, side: <Stars n={i.data.rating} /> }))) : <><strong>{l.length}<small>편</small></strong><p>{l[0]?.data.title ?? '아직 기록이 없어요'}</p></> }
     case 'food': { const l = list('food'), want = l.filter(i => !i.data.visited); return wide && want.length ? lines(want.map(i => ({ id: i.id, title: i.data.title, side: <small>{i.data.area}</small> }))) : <><strong>{l.length - want.length}<small>곳</small></strong><p>가보고 싶은 곳 {want.length}</p></> }
     case 'habit': {
@@ -132,7 +132,7 @@ function Tile({ id, wide }: { id: string; wide: boolean }) {
     }
     case 'money': { const l = list('money').filter(i => i.data.date.startsWith(t.slice(0, 7))), s = l.reduce((n, i) => n + i.data.amount, 0), a = l.filter(i => i.data.paidBy === 'a').reduce((n, i) => n + i.data.amount, 0); return <><b className="sum">{s.toLocaleString('ko-KR')}원</b>{wide && s > 0 && <div className="split">{pair.map(w => <i key={w} className={w} style={{ flexGrow: w === 'a' ? a : s - a }} />)}</div>}<p>{Number(t.slice(5, 7))}월에 쓴 돈</p></> }
     case 'anniv': return up[0] ? <><strong>{dLabel(up[0].date)}</strong><p>{up[0].title}</p></> : null
-    case 'note': { const l = [...list('note')].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)); return l[0] ? <><b>{l[0].data.title}</b><p className="clip">{l[0].data.body}</p></> : <p>잊으면 안 되는 것들을 적어요</p> }
+    case 'note': { const l = [...list('note')].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)); return l[0] ? <><b>{l[0].data.title}</b><p className="clip">{l[0].data.body}</p></> : <p>아직 메모가 없어요</p> }
     default: return null
   }
 }
@@ -175,9 +175,9 @@ export function Home({ open }: { open: (e: Editing) => void }) {
       <a className="icon" href="#/news" aria-label={fresh ? '소식, 새 소식 있음' : '소식'} data-fresh={fresh || undefined}><Bell /></a>
       <a className="icon" href="#/settings" aria-label="설정"><Settings2 /></a></header>
     <Together onDecorate={() => setSheet('deco')} />
-    {local && <a className="notice" href="#/settings/us">체험 모드예요. 기록이 이 기기에만 저장돼요.</a>}
+    {local && <a className="notice" href="#/settings/us">체험 모드, 이 기기에만 저장돼요</a>}
     <div className="mosaic">{shown.map(id => { const f = FEATURES.find(x => x.id === id)!, l = look(id); return <section key={id} className={`tile c-${l.tint}`} data-wide={l.wide || undefined}><h2><a href={`#${f.path}`}><f.icon />{l.name}</a>{f.form && !(l.wide && ACTION[id]) && <button className="quickadd" aria-label={`${FORMS[f.form].name} 바로 남기기 (${l.name})`} onClick={() => open({ kind: f.form! })}><Plus /></button>}</h2><Tile id={id} wide={l.wide} />{l.wide && f.form && ACTION[id] && <button className="act" onClick={() => open({ kind: f.form! })}>{ACTION[id]}</button>}</section> })}</div>
-    {!shown.length && <Empty onAdd={() => setSheet('blocks')} label="블록 고르기">첫 화면이 비어 있어요. 자주 보는 것부터 놓아보세요.</Empty>}
+    {!shown.length && <Empty onAdd={() => setSheet('blocks')} label="블록 고르기">첫 화면이 비어 있어요</Empty>}
     {settings.theme === 'retro' && <Suspense fallback={<div className="sunset" />}><Sunset /></Suspense>}
     {settings.theme === 'collage' && <Suspense fallback={null}><Kraft /></Suspense>}
     {sheet === 'deco' && <Decorate onClose={() => setSheet(undefined)} />}
@@ -190,7 +190,7 @@ function Gallery({ onClose }: { onClose: () => void }) {
   const look = useLook()
   // 여는 순간의 순서를 유지해서, 누를 때마다 목록이 움직이지 않게 한다.
   const [ids] = useState(() => [...settings.tiles].sort((a, b) => Number(settings.hidden.includes(b)) - Number(settings.hidden.includes(a))))
-  return <Sheet title="첫 화면에 놓을 블록" onClose={onClose}><p className="hint">지금 기록으로 미리 보여드려요. 빼도 기록은 지워지지 않아요.</p>
+  return <Sheet title="첫 화면에 놓을 블록" info="블록을 빼도 기록은 지워지지 않아요." onClose={onClose}>
     <ul className="gallery">{ids.map(id => { const F = FEATURES.find(f => f.id === id)!, l = look(id), off = settings.hidden.includes(id); return <li key={id}>
       <div className="glabel"><b><F.icon />{l.name}</b><button className="btn" data-off={off || undefined} aria-label={`${l.name} ${off ? '놓기' : '빼기'}`} onClick={() => void save('settings', { ...settings, hidden: off ? settings.hidden.filter(h => h !== id) : [...settings.hidden, id] }, 'settings')}>{off ? '놓기' : '빼기'}</button></div>
       <div className={`tile c-${l.tint}`} inert><Tile id={id} wide /></div></li> })}</ul></Sheet>
@@ -212,7 +212,7 @@ export function News() {
     {soon.length > 0 && <section className="soon"><h2>곧 다가와요</h2>{soon.map(u => <a key={u.key} href="#/anniv"><span>{u.title}</span><b>{dLabel(u.date)}</b></a>)}</section>}
     {news.slice(0, more).map(n => <a className="row" key={n.id} href={`#${n.path}`}><span className="badge"><n.icon /></span><span className="grow"><b>{n.title}</b><small>{nameOf(n.author)}, {n.kind}, {ago(n.at)}</small></span>{n.at > seen && <i className="new" role="img" aria-label="새 소식" />}</a>)}
     {news.length > more && <button className="btn soft wide" onClick={() => setMore(more + 50)}>더 보기</button>}
-    {!news.length && <Empty>상대방이 기록을 남기면 여기에 모여요.</Empty>}</Page>
+    {!news.length && <Empty>아직 소식이 없어요</Empty>}</Page>
 }
 
 function Decorate({ onClose }: { onClose: () => void }) {
@@ -247,8 +247,7 @@ function Decorate({ onClose }: { onClose: () => void }) {
   return <Sheet title="첫 화면 꾸미기" onClose={onClose}>
     <div className="field"><span className="label">표지 사진</span><div className="pick"><label>{settings.photo ? <Photo path={settings.photo} alt="지금 표지 사진" /> : <><Camera />{busy ? '올리는 중' : '둘이 나온 사진 고르기'}</>}<input type="file" accept="image/*" aria-label="표지 사진 고르기" disabled={busy} onChange={e => void cover(e.target.files?.[0])} /></label>
       {settings.photo && <button className="link" onClick={() => void put({ photo: undefined })}>사진 빼기</button>}</div></div>
-    <div className="field"><span className="label">조각을 골라 이름, 크기, 색을 바꿔요</span><div className="pieces">{settings.tiles.map(id => { const F = FEATURES.find(f => f.id === id)!, l = look(id); return <button key={id} className={`c-${l.tint}`} data-off={settings.hidden.includes(id) || undefined} onClick={() => { setSel(id); setName(settings.looks?.[id]?.name ?? '') }}><F.icon />{l.name}</button> })}</div></div>
-    <p className="hint">바꾸면 상대방 화면에도 바로 보여요.</p>
+    <div className="field"><span className="label">블록 이름, 크기, 색</span><div className="pieces">{settings.tiles.map(id => { const F = FEATURES.find(f => f.id === id)!, l = look(id); return <button key={id} className={`c-${l.tint}`} data-off={settings.hidden.includes(id) || undefined} onClick={() => { setSel(id); setName(settings.looks?.[id]?.name ?? '') }}><F.icon />{l.name}</button> })}</div></div>
   </Sheet>
 }
 
@@ -256,7 +255,7 @@ export function More() {
   const y = today().slice(0, 4)
   const look = useLook()
   return <Page title="모든 기록">
-    <a className="recap-link" href="#/recap"><Sparkles /><span><b>{y}년 돌아보기</b><small>올해 쌓인 기록을 한눈에</small></span></a>
+    <a className="recap-link" href="#/recap"><Sparkles /><span><b>{y}년 돌아보기</b></span></a>
     <div className="index">{FEATURES.map(f => <a key={f.id} href={`#${f.path}`}><f.icon />{look(f.id).name}</a>)}</div>
   </Page>
 }
@@ -274,7 +273,7 @@ export function Settings() {
     <nav className="sets" aria-label="화면">{row('/settings/theme', Palette, '색', THEMES.find(t => t[0] === settings.theme)?.[1])}{row('/settings/blocks', LayoutGrid, '블록 순서', `${settings.tiles.length - settings.hidden.length}개 보임`)}</nav>
     <nav className="sets" aria-label="기록">{row('/more', BookOpen, '모든 기록')}{row('/recap', Sparkles, '올해 돌아보기')}</nav>
     {signOut && <div className="sets"><button className="set" onClick={signOut}><span className="badge"><LogOut /></span><b>로그아웃</b></button></div>}
-    <p className="credit">글꼴 IBM Plex Sans KR, Galmuri, Jua (OFL), 세계 지도 Natural Earth, 한국 지도 <a href="https://mapsvg.com/maps/south-korea" target="_blank" rel="noopener noreferrer">MapSVG</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>, 색 변경)</p>
+    <p className="credit">글꼴과 지도 출처<Info about="글꼴과 지도 출처">글꼴 IBM Plex Sans KR, Galmuri, Jua (OFL). 세계 지도 Natural Earth. 한국 지도 <a href="https://mapsvg.com/maps/south-korea" target="_blank" rel="noopener noreferrer">MapSVG</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>, 색 변경)</Info></p>
   </Page>
 }
 
@@ -293,21 +292,21 @@ export function SettingsUs() {
       <div className="field"><label htmlFor="st">만난 날</label><input id="st" type="date" value={d.start} onChange={e => setD({ ...d, start: e.target.value })} /></div>
       <button className="btn wide">저장</button>
     </form>
-    {local && <section className="group"><h2>체험 모드</h2><p className="hint">지금은 누구로 기록할지 직접 고를 수 있어요. Supabase를 연결하면 로그인한 사람으로 정해져요.</p>
+    {local && <section className="group"><h2>체험 모드</h2>
       <div className="chips">{(['a', 'b'] as const).map(s => <button key={s} aria-pressed={me === s} onClick={() => setMe?.(s)}>{s === 'a' ? settings.nameA : settings.nameB}</button>)}</div></section>}
   </Page>
 }
 
 export function SettingsTheme() {
   const { settings } = useStore(); const put = usePut()
-  return <Page title="색"><p className="lead">두 사람 화면에 똑같이 적용돼요.</p>
+  return <Page title="색" info="고른 색은 두 사람 화면에 함께 적용돼요.">
     <div className="themes">{THEMES.map(([id, n]) => <button key={id} data-theme={id} aria-pressed={settings.theme === id} onClick={() => void put({ theme: id })}><span><i /><i /><i /></span>{n}</button>)}</div></Page>
 }
 
 export function SettingsBlocks() {
   const { settings } = useStore(); const put = usePut(); const look = useLook()
   const move = (i: number, by: number) => { const t = [...settings.tiles]; [t[i], t[i + by]] = [t[i + by], t[i]]; void put({ tiles: t }) }
-  return <Page title="블록 순서"><p className="lead">꺼도 기록은 지워지지 않아요.</p>
+  return <Page title="블록 순서" info="꺼도 기록은 지워지지 않아요.">
     <ul className="order">{settings.tiles.map((id, i) => { const n = look(id).name; const hid = settings.hidden.includes(id); return <li key={id}>
       <label><input type="checkbox" role="switch" checked={!hid} onChange={() => void put({ hidden: hid ? settings.hidden.filter(h => h !== id) : [...settings.hidden, id] })} />{n}</label>
       <button className="icon" aria-label={`${n} 위로`} disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp /></button>
