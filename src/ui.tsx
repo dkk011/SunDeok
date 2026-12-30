@@ -1,0 +1,163 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Camera, ChevronLeft, Star, X } from 'lucide-react'
+import { useStore } from './store'
+import { Photo, shrink } from './photos'
+import { FORMS, type Field, type FormKind } from './schema'
+import { COUNTRIES, KOREA, SEOUL } from './regions'
+import { today } from './dates'
+import type { DataMap, Item, Who } from './types'
+
+export const go = (path: string) => { location.hash = path }
+
+export function Page({ title, action, children, back = true }: { title: string; action?: ReactNode; children: ReactNode; back?: boolean }) {
+  return <main className="page">
+    <header className="bar">
+      {back && <button className="icon" aria-label="뒤로" onClick={() => (history.length > 1 ? history.back() : go('/more'))}><ChevronLeft /></button>}
+      <h1>{title}</h1>{action}
+    </header>
+    {children}
+  </main>
+}
+
+export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const d = ref.current!
+    if (!d.open) d.showModal()
+    document.body.classList.add('locked')
+    return () => { document.body.classList.remove('locked'); d.close() }
+  }, [])
+  return <dialog ref={ref} className="sheet" aria-label={title} onCancel={e => { e.preventDefault(); onClose() }}
+    onClick={e => { if (e.target === ref.current) onClose() }}>
+    <div className="sheet-in">
+      <header><h2>{title}</h2><button className="icon" aria-label="닫기" onClick={onClose}><X /></button></header>
+      {children}
+    </div>
+  </dialog>
+}
+
+export const Empty = ({ children, onAdd, label }: { children: ReactNode; onAdd?: () => void; label?: string }) =>
+  <div className="empty"><p>{children}</p>{onAdd && <button className="btn" onClick={onAdd}>{label}</button>}</div>
+
+export function useName() {
+  const { settings } = useStore()
+  return (w: Who) => (w === 'a' ? settings.nameA : w === 'b' ? settings.nameB : '둘 다')
+}
+export const Dot = ({ who }: { who: Who }) => <i className={`dot ${who}`} />
+export const Stars = ({ n = 0 }: { n?: number }) => n > 0
+  ? <span className="stars" aria-label={`별점 ${n}점`}>{Array.from({ length: n }, (_, i) => <Star key={i} />)}</span> : null
+
+export const safeLink = (s?: string) => { try { const u = new URL(s ?? ''); return /^https?:$/.test(u.protocol) ? u.href : undefined } catch { return undefined } }
+
+type Draft = Record<string, unknown>
+export interface Editing { kind: FormKind; item?: Item; preset?: Draft }
+
+export function EntrySheet({ edit, onClose }: { edit: Editing; onClose: () => void }) {
+  const { save, remove, me, backend, toast, list } = useStore()
+  const { name, fields } = FORMS[edit.kind]
+  const [d, setD] = useState<Draft>(() => {
+    if (edit.item) return { ...edit.item.data }
+    const base: Draft = {}
+    for (const f of fields) {
+      if (f.type === 'date' && f.required) base[f.key] = today()
+      if (f.type === 'who') base[f.key] = 'both'
+      if (f.type === 'slot') base[f.key] = me
+      if (f.type === 'choice') base[f.key] = f.options![0]
+      if (f.type === 'rating') base[f.key] = 0
+      if (f.key === 'yearly') base[f.key] = true
+    }
+    return { ...base, ...edit.preset }
+  })
+  const [file, setFile] = useState<File>()
+  const [busy, setBusy] = useState(false)
+  const [sure, setSure] = useState(false)
+  const [err, setErr] = useState('')
+  const put = (k: string, v: unknown) => setD(x => ({ ...x, [k]: v }))
+
+  async function submit() {
+    const out: Draft = {}
+    for (const f of fields) {
+      let v = d[f.key]
+      if (typeof v === 'string') v = v.trim()
+      const blank = v === undefined || v === '' || (f.type === 'money' && !(Number(v) > 0))
+      if (f.required && blank && !(f.type === 'photo' && file)) return setErr(`${f.label} 칸을 채워 주세요.`)
+      if (f.type === 'url' && !blank && !safeLink(v as string)) return setErr('링크는 https://로 시작하는 주소로 넣어 주세요.')
+      if (!blank) out[f.key] = v
+    }
+    if (out.end && (out.end as string) < (out.date as string)) return setErr('끝나는 날이 시작하는 날보다 빨라요.')
+    setBusy(true); setErr('')
+    let uploaded: string | undefined
+    if (file) {
+      try { uploaded = await backend.putPhoto(await shrink(file)); out.photo = uploaded }
+      catch (e) { console.error(e); setBusy(false); return setErr('사진을 올리지 못했어요. 다른 사진을 고르거나 다시 시도해 주세요.') }
+    }
+    const kept = { ...(edit.item?.data ?? {}), ...edit.preset } as Draft
+    for (const f of fields) delete kept[f.key]
+    const ok = await save(edit.kind, { ...kept, ...out } as unknown as DataMap[FormKind], edit.item?.id)
+    setBusy(false)
+    if (ok) onClose()
+    else if (uploaded) backend.dropPhoto(uploaded).catch(console.error)
+  }
+  return <Sheet title={edit.item ? `${name} 고치기` : `${name} 남기기`} onClose={onClose}>
+    <form onSubmit={e => { e.preventDefault(); void submit() }} noValidate>
+      {fields.map(f => <FieldRow key={f.key} f={f} v={d[f.key]} put={v => put(f.key, v)} file={file} setFile={setFile} />)}
+      {err && <p className="error" role="alert">{err}</p>}
+      <button className="btn wide" disabled={busy}>{busy ? '저장하는 중' : '저장'}</button>
+      {edit.item && <button type="button" className="btn wide ghost" disabled={busy} onClick={async () => {
+        if (!sure) return setSure(true)
+        const item = edit.item!
+        if (await remove(item)) {
+          // 습관을 지우면 그 체크 기록도 함께 정리한다.
+          if (item.kind === 'habit') await Promise.all(list('habitlog').filter(l => l.data.habit === item.id).map(remove))
+          toast('삭제했어요.'); onClose()
+        }
+      }}>{sure ? '한 번 더 누르면 완전히 삭제돼요' : '삭제'}</button>}
+    </form>
+  </Sheet>
+}
+
+function FieldRow({ f, v, put, file, setFile }: { f: Field; v: unknown; put: (v: unknown) => void; file?: File; setFile: (f?: File) => void }) {
+  const nameOf = useName()
+  const id = `f-${f.key}`
+  const s = (v as string | undefined) ?? ''
+  const chips = (opts: { value: string; label: string }[]) => <div className="chips" role="group" aria-label={f.label}>
+    {opts.map(o => <button type="button" key={o.value} aria-pressed={v === o.value} onClick={() => put(o.value)}>{o.label}</button>)}
+  </div>
+  if (f.type === 'toggle') return <label className="field toggle"><span>{f.label}</span><input type="checkbox" role="switch" checked={!!v} onChange={e => put(e.target.checked || undefined)} /></label>
+  if (f.type === 'photo') return <PhotoField f={f} path={s} file={file} setFile={setFile} clear={() => { setFile(undefined); put(undefined) }} />
+  const body = (() => {
+    switch (f.type) {
+      case 'textarea': return <textarea id={id} rows={4} value={s} onChange={e => put(e.target.value)} />
+      case 'who': return chips((['both', 'a', 'b'] as const).map(w => ({ value: w, label: nameOf(w) })))
+      case 'slot': return chips((['a', 'b'] as const).map(w => ({ value: w, label: nameOf(w) })))
+      case 'choice': return chips(f.options!.map(o => ({ value: o, label: o })))
+      case 'rating': return <div className="rate" role="group" aria-label="별점">{[1, 2, 3, 4, 5].map(n =>
+        <button type="button" key={n} aria-label={`${n}점`} aria-pressed={Number(v) >= n} onClick={() => put(v === n ? 0 : n)}><Star /></button>)}</div>
+      case 'money': return <input id={id} inputMode="numeric" value={v ? Number(v).toLocaleString('ko-KR') : ''} placeholder="0"
+        onChange={e => put(Number(e.target.value.replace(/\D/g, '').slice(0, 10)) || undefined)} />
+      case 'region': return <select id={id} value={s} onChange={e => put(e.target.value)}>
+        <option value="">고르기</option>
+        <optgroup label="전국">{KOREA.map(([n]) => <option key={n} value={`kr:${n}`}>{n}</option>)}</optgroup>
+        <optgroup label="서울">{SEOUL.map(([n]) => <option key={n} value={`seoul:${n}`}>서울 {n}</option>)}</optgroup>
+        <optgroup label="해외">{COUNTRIES.map(c => <option key={c.code} value={`world:${c.code}`}>{c.name}</option>)}</optgroup>
+      </select>
+      default: return <input id={id} type={f.type} value={s} onChange={e => put(e.target.value)} />
+    }
+  })()
+  return <div className="field"><label htmlFor={id}>{f.label}{f.hint && <small>{f.hint}</small>}</label>{body}</div>
+}
+
+function PhotoField({ f, path, file, setFile, clear }: { f: Field; path: string; file?: File; setFile: (f?: File) => void; clear: () => void }) {
+  const [src, setSrc] = useState<string>()
+  useEffect(() => {
+    if (!file) return setSrc(undefined)
+    const u = URL.createObjectURL(file); setSrc(u)
+    return () => URL.revokeObjectURL(u)
+  }, [file])
+  return <div className="field"><span className="label">{f.label}</span>
+    <div className="pick">
+      <label>{src ? <img src={src} alt="고른 사진" /> : path ? <Photo path={path} alt="저장된 사진" /> : <><Camera />사진 고르기</>}
+        <input type="file" accept="image/*" aria-label="사진 고르기" onChange={e => setFile(e.target.files?.[0])} /></label>
+      {(src || path) && <button type="button" className="link" onClick={clear}>사진 빼기</button>}
+    </div></div>
+}

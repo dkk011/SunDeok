@@ -1,0 +1,109 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { Backend } from './backend'
+import type { DataMap, Item, Kind, Slot } from './types'
+import { today } from './dates'
+
+export const TILES = ['calendar', 'diary', 'bucket', 'album', 'map', 'world', 'culture', 'food', 'habit', 'money', 'anniv', 'note']
+export const DEFAULTS: DataMap['settings'] = { nameA: '나', nameB: '너', start: '', theme: 'forest', tiles: TILES, hidden: [] }
+
+interface Store {
+  me: Slot; setMe?: (s: Slot) => void
+  settings: DataMap['settings']; ready: boolean; local: boolean
+  list<K extends Kind>(kind: K): Item<K>[]
+  save<K extends Kind>(kind: K, data: DataMap[K], id?: string): Promise<boolean>
+  remove(item: Item): Promise<boolean>
+  toast(msg: string): void
+  backend: Backend
+  signOut?: () => void
+}
+const Ctx = createContext<Store | null>(null)
+export const useStore = () => { const s = useContext(Ctx); if (!s) throw new Error('Store가 없습니다'); return s }
+
+const photoOf = (i?: Item) => (i && 'photo' in i.data ? i.data.photo : undefined)
+
+export function StoreProvider({ backend, me, setMe, local, signOut, children }: {
+  backend: Backend; me: Slot; setMe?: (s: Slot) => void; local: boolean; signOut?: () => void; children: ReactNode
+}) {
+  const [items, setItems] = useState<Map<string, Item>>(new Map())
+  const ref = useRef(items)
+  const [ready, setReady] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const [msg, setMsg] = useState('')
+  const timer = useRef(0)
+
+  const apply = useCallback((fn: (m: Map<string, Item>) => void) => {
+    const next = new Map(ref.current); fn(next); ref.current = next; setItems(next)
+  }, [])
+  const toast = useCallback((m: string) => { setMsg(m); clearTimeout(timer.current); timer.current = window.setTimeout(() => setMsg(''), 3200) }, [])
+
+  const reload = useCallback(async () => {
+    try {
+      const all = await backend.load()
+      apply(m => { m.clear(); all.forEach(i => m.set(i.id, i)) })
+      setReady(true); setFailed(false)
+    } catch (e) { console.error(e); setFailed(true) }
+  }, [backend, apply])
+
+  useEffect(() => {
+    const off = backend.subscribe({ save: i => apply(m => m.set(i.id, i)), remove: id => apply(m => m.delete(id)), reconnect: () => void reload() })
+    void reload()
+    // 휴대폰이 잠든 동안 놓친 변경을 다시 받아 온다.
+    const wake = () => { if (document.visibilityState === 'visible') void reload() }
+    document.addEventListener('visibilitychange', wake)
+    return () => { off(); document.removeEventListener('visibilitychange', wake) }
+  }, [backend, apply, reload])
+
+  const save = useCallback(async <K extends Kind>(kind: K, data: DataMap[K], id: string = crypto.randomUUID()) => {
+    const old = ref.current.get(id)
+    const now = new Date().toISOString()
+    const item = { id, kind, data, author: old?.author ?? me, createdAt: old?.createdAt ?? now, updatedAt: now } as Item
+    apply(m => m.set(id, item))
+    try {
+      await backend.save(item)
+      const before = photoOf(old)
+      if (before && before !== photoOf(item)) backend.dropPhoto(before).catch(console.error)
+      return true
+    } catch (e) {
+      console.error(e)
+      apply(m => { if (old) m.set(id, old); else m.delete(id) })
+      toast('저장하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.')
+      return false
+    }
+  }, [backend, me, apply, toast])
+
+  const remove = useCallback(async (item: Item) => {
+    apply(m => m.delete(item.id))
+    try {
+      await backend.remove(item.id)
+      const p = photoOf(item)
+      if (p) backend.dropPhoto(p).catch(console.error)
+      return true
+    } catch (e) {
+      console.error(e)
+      apply(m => m.set(item.id, item))
+      toast('삭제하지 못했어요. 잠시 후 다시 시도해 주세요.')
+      return false
+    }
+  }, [backend, apply, toast])
+
+  const value = useMemo<Store>(() => {
+    const by = new Map<Kind, Item[]>()
+    for (const i of items.values()) { const l = by.get(i.kind); if (l) l.push(i); else by.set(i.kind, [i]) }
+    const saved = (by.get('settings')?.[0] as Item<'settings'> | undefined)?.data
+    const settings = { ...DEFAULTS, start: today(), ...saved }
+    settings.tiles = [...settings.tiles.filter(t => TILES.includes(t)), ...TILES.filter(t => !settings.tiles.includes(t))]
+    return {
+      me, setMe, local, signOut, ready, settings, save, remove, toast, backend,
+      list: <K extends Kind>(k: K) => (by.get(k) ?? []) as unknown as Item<K>[],
+    }
+  }, [items, me, setMe, local, signOut, ready, save, remove, toast, backend])
+
+  useEffect(() => { document.documentElement.dataset.theme = value.settings.theme }, [value.settings.theme])
+
+  return <Ctx.Provider value={value}>
+    {ready ? children : <div className="splash">{failed
+      ? <><p>기록을 불러오지 못했어요.</p><button className="btn" onClick={() => void reload()}>다시 불러오기</button></>
+      : <p>불러오는 중</p>}</div>}
+    <div className="toast" role="status" data-on={!!msg}>{msg}</div>
+  </Ctx.Provider>
+}

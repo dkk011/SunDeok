@@ -1,0 +1,22 @@
+export type Slot = 'a' | 'b'
+export type Who = Slot | 'both'
+
+export interface DataMap {
+  settings: { nameA: string; nameB: string; start: string; theme: string; tiles: string[]; hidden: string[] }
+  event: { title: string; date: string; end?: string; time?: string; who: Who; isDate?: boolean; memo?: string; photo?: string }
+  anniv: { title: string; date: string; yearly?: boolean }
+  bucket: { title: string; done?: boolean; doneDate?: string }
+  place: { region: string; title: string; date: string; memo?: string; photo?: string }
+  photo: { photo: string; date: string; caption?: string }
+  diary: { title: string; date: string; body: string; photo?: string }
+  culture: { title: string; type: string; date: string; rating: number; memo?: string }
+  habit: { title: string }
+  habitlog: { habit: string; date: string }
+  food: { title: string; area?: string; link?: string; rating?: number; memo?: string; visited?: boolean }
+  money: { title: string; amount: number; date: string; paidBy: Slot; category: string }
+  note: { title: string; body?: string }
+}
+export type Kind = keyof DataMap
+export type Item<K extends Kind = Kind> = {
+  [P in K]: { id: string; kind: P; data: DataMap[P]; author: Slot; createdAt: string; updatedAt: string }
+}[K]

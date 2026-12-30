@@ -1,0 +1,45 @@
+import { useMemo, useState } from 'react'
+import { geoNaturalEarth1, geoPath } from 'd3-geo'
+import { feature } from 'topojson-client'
+import type { GeometryCollection, Topology } from 'topojson-specification'
+import atlas from 'world-atlas/countries-110m.json'
+import { Plus } from 'lucide-react'
+import { useStore } from '../store'
+import { Empty, Page, type Editing } from '../ui'
+import { Photo } from '../photos'
+import { pretty } from '../dates'
+import { KOREA, SEOUL, numericToKey, regionName } from '../regions'
+
+const topo = atlas as unknown as Topology<{ countries: GeometryCollection }>
+const shapes = (() => {
+  const all = feature(topo, topo.objects.countries)
+  all.features = all.features.filter(f => f.id !== '010') // 남극은 빼서 지도를 크게
+  const path = geoPath(geoNaturalEarth1().fitSize([360, 190], all))
+  return all.features.map((f, i) => ({ id: i, key: f.id ? numericToKey(String(f.id)) : '', d: path(f) ?? '' }))
+})()
+
+export default function Maps({ world, open }: { world?: boolean; open: (e: Editing) => void }) {
+  const { list } = useStore()
+  const [scope, setScope] = useState<'kr' | 'seoul'>('kr')
+  const [sel, setSel] = useState<string>()
+  const places = list('place'); const cur = world ? 'world' : scope
+  const count = useMemo(() => {
+    const m = new Map<string, number>(); const up = (k: string) => m.set(k, (m.get(k) ?? 0) + 1)
+    // 서울의 구에 남긴 기록은 전국 지도의 서울에도 센다.
+    for (const p of places) { up(p.data.region); if (p.data.region.startsWith('seoul:')) up('kr:서울') }
+    return m
+  }, [places])
+  const tiles = scope === 'kr' ? KOREA : SEOUL
+  const match = (r: string) => sel ? r === sel || (sel === 'kr:서울' && r.startsWith('seoul:')) : world ? r.startsWith('world:') : scope === 'seoul' ? r.startsWith('seoul:') : !r.startsWith('world:')
+  const shown = places.filter(p => match(p.data.region)).sort((a, b) => b.data.date.localeCompare(a.data.date))
+  const n = [...count.keys()].filter(k => k.startsWith(`${cur}:`)).length
+  const add = () => open({ kind: 'place', preset: sel ? { region: sel } : {} })
+  return <Page title={world ? '세계 지도' : '데이트 지도'} action={<button className="icon fill" aria-label="다녀온 곳 추가" onClick={add}><Plus /></button>}>
+    {!world && <div className="chips"><button aria-pressed={scope === 'kr'} onClick={() => { setScope('kr'); setSel(undefined) }}>전국</button><button aria-pressed={scope === 'seoul'} onClick={() => { setScope('seoul'); setSel(undefined) }}>서울</button></div>}
+    <p className="lead">{world ? `${n}개국을 함께 다녀왔어요` : `${tiles.length}곳 중 ${n}곳을 함께 다녀왔어요`}</p>
+    {world ? <svg className="world" viewBox="0 0 360 190" role="img" aria-label={`다녀온 나라 ${n}개국`}>{shapes.map(s => <path key={s.id} d={s.d} data-on={count.has(s.key) || undefined} data-home={s.key === 'world:KR' || undefined} data-sel={sel === s.key || undefined} onClick={() => { if (s.key.length === 8 && s.key !== 'world:KR') setSel(sel === s.key ? undefined : s.key) }} />)}</svg>
+      : <div className={`tilemap ${scope}`}>{tiles.map(([name, x, y]) => { const k = `${scope}:${name}`, c = count.get(k) ?? 0; const pic = places.find(p => p.data.region === k && p.data.photo)?.data.photo; return <button key={k} style={{ gridColumn: x + 1, gridRow: y + 1 }} data-on={c > 0 || undefined} data-pic={!!pic || undefined} aria-pressed={sel === k} aria-label={`${name}, 기록 ${c}개`} onClick={() => setSel(sel === k ? undefined : k)}>{pic && <Photo path={pic} />}<b>{name}</b>{c > 0 && <small>{c}</small>}</button> })}</div>}
+    <h2 className="month">{sel ? regionName(sel) : '모든 기록'}</h2>
+    {shown.map(i => <button className="row" key={i.id} onClick={() => open({ kind: 'place', item: i })}>{i.data.photo && <Photo path={i.data.photo} className="thumb" />}<span className="grow"><b>{i.data.title}</b><small>{[regionName(i.data.region), pretty(i.data.date), i.data.memo].filter(Boolean).join(', ')}</small></span></button>)}
+    {!shown.length && <Empty onAdd={add} label="다녀온 곳 추가">{sel ? `${regionName(sel)}에는 아직 기록이 없어요.` : '다녀온 곳을 남기면 지도가 채워져요.'}</Empty>}</Page>
+}
